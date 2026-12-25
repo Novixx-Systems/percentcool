@@ -164,7 +164,14 @@ namespace percentCool.Utilities
             {
                 byte[] inputBytes = System.Text.Encoding.UTF8.GetBytes(target);
                 byte[] hashBytes = md5.ComputeHash(inputBytes);
-                requ.variables.Add("_HASH", BitConverter.ToString(hashBytes).Replace("-", "").ToLower());
+                if (requ.variables.ContainsKey("_HASH"))
+                {
+                    requ.variables["_HASH"] = BitConverter.ToString(hashBytes).Replace("-", "").ToLower();
+                }
+                else
+                {
+                    requ.variables.Add("_HASH", BitConverter.ToString(hashBytes).Replace("-", "").ToLower());
+                }
             }
         }
 
@@ -176,7 +183,14 @@ namespace percentCool.Utilities
             {
                 byte[] inputBytes = System.Text.Encoding.UTF8.GetBytes(target);
                 byte[] hashBytes = sha1.ComputeHash(inputBytes);
-                requ.variables.Add("_HASH", BitConverter.ToString(hashBytes).Replace("-", "").ToLower());
+                if (requ.variables.ContainsKey("_HASH"))
+                {
+                    requ.variables["_HASH"] = BitConverter.ToString(hashBytes).Replace("-", "").ToLower();
+                }
+                else
+                {
+                    requ.variables.Add("_HASH", BitConverter.ToString(hashBytes).Replace("-", "").ToLower());
+                }
             }
         }
 
@@ -188,7 +202,14 @@ namespace percentCool.Utilities
             {
                 byte[] inputBytes = System.Text.Encoding.UTF8.GetBytes(target);
                 byte[] hashBytes = sha256.ComputeHash(inputBytes);
-                requ.variables.Add("_HASH", BitConverter.ToString(hashBytes).Replace("-", "").ToLower());
+                if (requ.variables.ContainsKey("_HASH"))
+                {
+                    requ.variables["_HASH"] = BitConverter.ToString(hashBytes).Replace("-", "").ToLower();
+                }
+                else
+                {
+                    requ.variables.Add("_HASH", BitConverter.ToString(hashBytes).Replace("-", "").ToLower());
+                }
             }
         }
 
