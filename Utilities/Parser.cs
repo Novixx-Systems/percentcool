@@ -161,13 +161,13 @@ namespace percentCool.Utilities
 
             string[] lines = input.Split(new[] { "\r\n", "\r", "\n" }, StringSplitOptions.None);
 
-            if (requ.variables.ContainsKey(outputArray))
+            if (requ.arrays.ContainsKey(outputArray))
             {
-                requ.variables[outputArray] = string.Join("\n", lines);
+                requ.arrays[outputArray] = lines.ToList();
             }
             else
             {
-                requ.variables.Add(outputArray, string.Join("\n", lines));
+                requ.arrays.Add(outputArray, lines.ToList());
             }
         }
 
