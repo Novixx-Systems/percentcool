@@ -83,6 +83,7 @@ namespace percentCool.Utilities
             keywords.Add("rmfile ", Kw_Rmfile);
             keywords.Add("deletefile ", Kw_Rmfile); // Alias for rmfile
             keywords.Add("appendfile ", Kw_Appendfile);
+            keywords.Add("fileexists ", Kw_Fileexists);
             #endregion
 
             #region Web Keywords
@@ -362,6 +363,28 @@ namespace percentCool.Utilities
             lock (Program.fileLock)
             {
                 System.IO.File.AppendAllText(filename, content);
+            }
+        }
+
+        private void Kw_Fileexists(Request requ)
+        {
+            string[] args = CodeParser.ParseLineIntoTokens(line, requ);
+            string filename = Utils.GetString(args, requ, 1);
+
+            if (filename == string.Empty)
+            {
+                return;
+            }
+            lock (Program.fileLock)
+            {
+                if (requ.variables.ContainsKey("_EXISTS"))
+                {
+                    requ.variables["_EXISTS"] = System.IO.File.Exists(filename) ? "true" : "false";
+                }
+                else
+                {
+                    requ.variables.Add("_EXISTS", System.IO.File.Exists(filename) ? "true" : "false");
+                }
             }
         }
 
