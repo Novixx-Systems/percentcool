@@ -10,12 +10,7 @@ namespace percentCool.Utilities
 {
     internal static class Utils
     {
-        public static int currentChar;
         public static int defaultReturnValue = 0;
-        public static void Init()
-        {
-            currentChar = 0;
-        }
 
         // I literally tried A LOT of different ways to do this, and then I found this on StackOverflow lmfaoooooooo
         public static void SaveFile(string stringBuffer, string fname)
@@ -28,7 +23,7 @@ namespace percentCool.Utilities
             int lengthOfLastLine = splitString[^2].Length + 2;
             bytes.RemoveRange(bytes.Count - lengthOfLastLine, lengthOfLastLine);
             buffer = bytes.ToArray();
-            FileStream file = File.Create(fname);
+            FileStream file = new FileStream(fname, FileMode.CreateNew);
             file.Write(buffer);
             file.Close();
         }
@@ -58,7 +53,6 @@ namespace percentCool.Utilities
             string returnValue;
             try
             {
-                //returnValue = Parser.line[currentChar..];
                 returnValue = args[arg];
             }
             catch

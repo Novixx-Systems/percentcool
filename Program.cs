@@ -12,6 +12,7 @@ using System.Linq;
 using System.Net;
 using System.Text;
 using System.Text.RegularExpressions;
+using System.Threading;
 using System.Threading.Tasks;
 using System.Web;
 
@@ -19,21 +20,16 @@ namespace percentCool
 {
     internal static class Program
     {
-        public static Random random = new();
+        public static Random random = Random.Shared;
         public static string sessionpath;
-        public static bool inLoop = false;
-        public static string loopThrough;
-        public static int loopCount = 0;
-        public static int savedLoopInt = 0;
+        public static readonly object fileLock = new();
 
         public static string version = "1.2.1";
         public static HttpListener listener;
         public static string url = "http://*:8000/";
-        public static ulong requestCount = 0;
+        public static long requestCount = 0;
 
-        static int i;       // For line numbers in errors, and arrays.
-
-        public static string pageData =
+        private const string notFoundPage =
             "<!DOCTYPE>" +
             "<html>" +
             "  <body>" +
@@ -132,16 +128,16 @@ namespace percentCool
                 {
                     case 0:
                         Console.WriteLine("SQL #0: Cannot connect to server.");
-                        Error("SQL #0: Cannot connect to server.");
+                        Error("SQL #0: Cannot connect to server.", requ);
                         break;
 
                     case 1045:
                         Console.WriteLine("SQL #1045: Invalid user name and/or password.");
-                        Error("SQL #1045: Incorrect username/password");
+                        Error("SQL #1045: Incorrect username/password", requ);
                         break;
                 }
                 Console.WriteLine(ex.Message);
-                Error(ex.Message);
+                Error(ex.Message, requ);
                 return false;
             }
         }
@@ -241,7 +237,7 @@ namespace percentCool
                     }
                     catch
                     {
-                        Error("An error occured with the SQL statement");
+                        Error("An error occured with the SQL statement", requ);
 
                     }
                     requ.connection.Close();
@@ -259,11 +255,14 @@ namespace percentCool
         /// Display error message
         /// </summary>
         /// <param name="errorReason">The error message</param>
-        public static void Error(string errorReason)    // Error
+        public static void Error(string errorReason, Request requ)    // Error
         {
-            string errorContent = "percentCool error: " + errorReason + " at line " + (i + 1).ToString();
-            pageData = errorContent;
-            System.IO.File.AppendAllText("error_log", errorContent + "\n");
+            string errorContent = "percentCool error: " + errorReason + " at line " + requ.lineNumber.ToString();
+            requ.pageData = errorContent;
+            lock (fileLock)
+            {
+                System.IO.File.AppendAllText("error_log", errorContent + "\n");
+            }
             Console.ForegroundColor = ConsoleColor.Red;
             Console.WriteLine(errorContent);
             Console.ForegroundColor = ConsoleColor.White;
@@ -290,7 +289,7 @@ namespace percentCool
 
         public static void FormattedPrint(string toPrint, Request requ)
         {
-            pageData += Format(toPrint, requ);
+            requ.pageData += Format(toPrint, requ);
         }
         /// <summary>
         /// Formats a string using a weird formatting thing
@@ -313,7 +312,7 @@ namespace percentCool
                 {
                     if (c == '$')
                     {
-                        Output = Output.Insert(q, pageData);
+                        Output = Output.Insert(q, requ.pageData);
                     }
                     else if (c == '%')
                     {
@@ -441,36 +440,36 @@ namespace percentCool
             requ.skipIfStmtElse = false;
             for (var j = 0; j < code.Split(new char[] { '\n' }).Length; j++)
             {
-                i++;
+                requ.lineNumber++;
                 string line = code.Split(new char[] { '\n' })[j].Replace("\r", "").Replace("\t", " ").Trim();
                 line = Regex.Replace(line, @"\s+", " ");
-                if (inLoop)
+                if (requ.inLoop)
                 {
                     if (requ.doingPercent)
                     {
                         if (line == "stoploop")
                         {
-                            if (loopCount >= requ.arrays[loopThrough[1..]].Count - 1)
+                            if (requ.loopCount >= requ.arrays[requ.loopThrough[1..]].Count - 1)
                             {
-                                inLoop = false;
-                                savedLoopInt = 0;
+                                requ.inLoop = false;
+                                requ.savedLoopInt = 0;
                             }
                             else
                             {
-                                loopCount++;
-                                j -= savedLoopInt;
+                                requ.loopCount++;
+                                j -= requ.savedLoopInt;
                                 j--;
-                                savedLoopInt = 0;
+                                requ.savedLoopInt = 0;
                                 if (IsVariable("i", requ))
                                 {
                                     requ.variables.Remove("i");
                                 }
-                                requ.variables.Add("i", requ.arrays[loopThrough[1..]][loopCount]);
+                                requ.variables.Add("i", requ.arrays[requ.loopThrough[1..]][requ.loopCount]);
                             }
                         }
                         else
                         {
-                            savedLoopInt++;
+                            requ.savedLoopInt++;
                         }
                     }
                 }
@@ -526,7 +525,7 @@ namespace percentCool
                         }
                         else
                         {
-                            Error("Cannot open " + line[8..]);
+                            Error("Cannot open " + line[8..], requ);
                         }
                     }
                     else if (line.StartsWith("%>"))
@@ -535,10 +534,10 @@ namespace percentCool
                     }
                     else if (!requ.skipIfStmtElse)
                     {
-                        int t = Parser.Parse(line, ctx, requ);
+                        int t = requ.parser.Parse(line, ctx, requ);
                         if (t == 2)
                         {
-                            Error("Unknown statement " + line);
+                            Error("Unknown statement " + line, requ);
                             return;
                         }
                         if (requ.skipIfStmtElse)
@@ -549,7 +548,7 @@ namespace percentCool
                 }
                 else
                 {
-                    if (!firstPercent) pageData += line + "\n";
+                    if (!firstPercent) requ.pageData += line + "\n";
                 }
                 if (requ.skipIfStmtElse)
                 {
@@ -583,70 +582,62 @@ namespace percentCool
 
         public static async Task HandleIncomingConnections()
         {
-            bool runServer = true;
-
-            while (runServer)
+            while (true)
             {
-                i = 0;
+                HttpListenerContext ctx = await listener.GetContextAsync();
+                _ = Task.Run(() => HandleRequest(ctx));
+            }
+        }
+
+        private static async Task HandleRequest(HttpListenerContext ctx)
+        {
+            HttpListenerResponse resp = ctx.Response;
+            try
+            {
                 byte[] data = null;
                 Request requ = new Request();
                 requ.randMax = 0;
-                // Will wait here until we hear from a connection
-                HttpListenerContext ctx = await listener.GetContextAsync();
-
-                // Peel out the requests and response objects
                 HttpListenerRequest req = ctx.Request;
-                HttpListenerResponse resp = ctx.Response;
 
                 // Print out some info about the request
-                Console.WriteLine("Request #: {0}", ++requestCount);
+                Console.WriteLine("Request #: {0}", Interlocked.Increment(ref requestCount));
                 Console.WriteLine(req.Url.ToString());
                 Console.WriteLine(req.HttpMethod);
                 Console.WriteLine(req.UserHostName);
                 Console.WriteLine(req.UserAgent);
                 Console.WriteLine();
-                pageData =
-            "<!DOCTYPE>" +
-            "<html>" +
-            "  <body>" +
-            "    <p>HTTP 404 NOT Found</p>" +
-            "  </body>" +
-            "</html>";
+                requ.pageData = notFoundPage;
                 if (System.IO.File.Exists(req.Url.AbsolutePath[1..]))
                 {
-                    try
+                    requ.where = Path.GetExtension(req.Url.AbsolutePath).TrimStart('.');
+                    if (requ.where == "html" || requ.where == "cool")
                     {
-                        requ.where = req.Url.AbsolutePath[1..].Split(".")[1];
-                        if (requ.where == "html" || requ.where == "cool")
-                        {
-                            pageData = "";
-                            ParseCOOL(System.IO.File.ReadAllText(req.Url.AbsolutePath[1..]), req, ctx, false, requ);
-                        }
-                        else
-                        {
-                            data = System.IO.File.ReadAllBytes(req.Url.AbsolutePath[1..]);
-                        }
+                        requ.pageData = "";
+                        ParseCOOL(System.IO.File.ReadAllText(req.Url.AbsolutePath[1..]), req, ctx, false, requ);
                     }
-                    catch { }
+                    else
+                    {
+                        data = System.IO.File.ReadAllBytes(req.Url.AbsolutePath[1..]);
+                    }
                 }
                 else
                 {
                     if (System.IO.File.Exists(System.IO.Path.Combine(Environment.CurrentDirectory, req.Url.AbsolutePath[1..], "index.cool")))
                     {
-                        pageData = "";
+                        requ.pageData = "";
                         ParseCOOL(System.IO.File.ReadAllText(System.IO.Path.Combine(Environment.CurrentDirectory, req.Url.AbsolutePath[1..], "index.cool")), req, ctx, false, requ);
                         requ.where = "cool";
                     }
                     else if (System.IO.File.Exists(System.IO.Path.Combine(Environment.CurrentDirectory, req.Url.AbsolutePath[1..], "index.html")))
                     {
-                        pageData = "";
+                        requ.pageData = "";
                         ParseCOOL(System.IO.File.ReadAllText(System.IO.Path.Combine(Environment.CurrentDirectory, req.Url.AbsolutePath[1..], "index.html")), req, ctx, false, requ);
                         requ.where = "html";
                     }
                 }
 
                 // Write the response info
-                data ??= Encoding.UTF8.GetBytes(pageData);
+                data ??= Encoding.UTF8.GetBytes(requ.pageData);
                 
                 if (requ.where == "html" || requ.where == "cool")
                 {
@@ -677,6 +668,25 @@ namespace percentCool
 
                 // Write out to the response stream (asynchronously), then close it
                 await resp.OutputStream.WriteAsync(data);
+            }
+            catch (Exception ex)
+            {
+                Console.Error.WriteLine("Request failed: " + ex);
+                try
+                {
+                    resp.StatusCode = 500;
+                    byte[] error = Encoding.UTF8.GetBytes("Internal Server Error");
+                    resp.ContentType = "text/plain";
+                    resp.ContentLength64 = error.Length;
+                    await resp.OutputStream.WriteAsync(error);
+                }
+                catch (Exception responseError) when (responseError is HttpListenerException || responseError is IOException || responseError is ObjectDisposedException || responseError is InvalidOperationException)
+                {
+                    Console.Error.WriteLine("Could not send error response: " + responseError.Message);
+                }
+            }
+            finally
+            {
                 resp.Close();
             }
         }
@@ -707,9 +717,6 @@ namespace percentCool
             }
             sessionpath = System.IO.Path.Combine(Environment.CurrentDirectory, "sessions");
             Environment.CurrentDirectory = System.IO.Path.Combine(Environment.CurrentDirectory, "www");
-
-            Parser.Init();
-            Utils.Init();
 
             // Create a Http server and start listening for incoming connections
             listener = new HttpListener();

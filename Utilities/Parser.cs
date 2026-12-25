@@ -13,16 +13,14 @@ namespace percentCool.Utilities
 {
     internal class Parser
     {
-        private static int error = 0;
-        private static string line;
-        private static HttpListenerContext ctx;
+        private int error = 0;
+        private string line;
+        private HttpListenerContext ctx;
         
-        private readonly static Dictionary<string, Action<Request>> keywords = new();
+        private readonly Dictionary<string, Action<Request>> keywords = new();
 
-        public static void Init()
+        public Parser()
         {
-            keywords.Clear();
-
             // All keywords
             //
             // NOTE: Most keywords MUST end with a space, operators
@@ -95,9 +93,9 @@ namespace percentCool.Utilities
 
         // Urldecode and urlencode take a variable name and a value
         // and encode/decode the value and store it in the variable
-        public static void Kw_Urlencode(Request requ)
+        public void Kw_Urlencode(Request requ)
         {
-            string[] args = CodeParser.ParseLineIntoTokens(line);
+            string[] args = CodeParser.ParseLineIntoTokens(line, requ);
             string varname = args[1];
             string value = Utils.GetString(args, requ, 2);
 
@@ -118,9 +116,9 @@ namespace percentCool.Utilities
             }
         }
 
-        public static void Kw_Md5Hash(Request requ)
+        public void Kw_Md5Hash(Request requ)
         {
-            string[] args = CodeParser.ParseLineIntoTokens(line);
+            string[] args = CodeParser.ParseLineIntoTokens(line, requ);
             string target = Utils.GetString(args, requ, 1, true);
             using (var md5 = System.Security.Cryptography.MD5.Create())
             {
@@ -130,9 +128,9 @@ namespace percentCool.Utilities
             }
         }
 
-        public static void Kw_Sha1Hash(Request requ)
+        public void Kw_Sha1Hash(Request requ)
         {
-            string[] args = CodeParser.ParseLineIntoTokens(line);
+            string[] args = CodeParser.ParseLineIntoTokens(line, requ);
             string target = Utils.GetString(args, requ, 1, true);
             using (var sha1 = System.Security.Cryptography.SHA1.Create())
             {
@@ -142,9 +140,9 @@ namespace percentCool.Utilities
             }
         }
 
-        public static void Kw_Sha256Hash(Request requ)
+        public void Kw_Sha256Hash(Request requ)
         {
-            string[] args = CodeParser.ParseLineIntoTokens(line);
+            string[] args = CodeParser.ParseLineIntoTokens(line, requ);
             string target = Utils.GetString(args, requ, 1, true);
             using (var sha256 = System.Security.Cryptography.SHA256.Create())
             {
@@ -154,9 +152,9 @@ namespace percentCool.Utilities
             }
         }
 
-        public static void Kw_NumZeroBits(Request requ)
+        public void Kw_NumZeroBits(Request requ)
         {
-            string[] args = CodeParser.ParseLineIntoTokens(line);
+            string[] args = CodeParser.ParseLineIntoTokens(line, requ);
             string varname = args[1];
             string value = Utils.GetString(args, requ, 2);
             if (varname == string.Empty || value == string.Empty || !varname.StartsWith("$"))
@@ -176,9 +174,9 @@ namespace percentCool.Utilities
             requ.variables["_NUMZEROBITS"] = count.ToString();
         }
 
-        public static void Kw_Sanitize(Request requ)
+        public void Kw_Sanitize(Request requ)
         {
-            string[] args = CodeParser.ParseLineIntoTokens(line);
+            string[] args = CodeParser.ParseLineIntoTokens(line, requ);
             string varname = args[1];
             string value = Utils.GetString(args, requ, 2);
 
@@ -200,9 +198,9 @@ namespace percentCool.Utilities
             }
         }
 
-        public static void Kw_Urldecode(Request requ)
+        public void Kw_Urldecode(Request requ)
         {
-            string[] args = CodeParser.ParseLineIntoTokens(line);
+            string[] args = CodeParser.ParseLineIntoTokens(line, requ);
             string varname = args[1];
             string value = Utils.GetString(args, requ, 2);
 
@@ -223,9 +221,9 @@ namespace percentCool.Utilities
             }
         }
 
-        private static void Kw_Random(Request requ)
+        private void Kw_Random(Request requ)
         {
-            string[] args = CodeParser.ParseLineIntoTokens(line);
+            string[] args = CodeParser.ParseLineIntoTokens(line, requ);
             string varname = "_RANDOM";
 
             if (varname == string.Empty)
@@ -243,24 +241,27 @@ namespace percentCool.Utilities
             }
         }
 
-        private static void Kw_Readfile(Request requ)
+        private void Kw_Readfile(Request requ)
         {
-            string[] args = CodeParser.ParseLineIntoTokens(line);
+            string[] args = CodeParser.ParseLineIntoTokens(line, requ);
             string filename = Utils.GetString(args, requ, 1);
 
             if (filename == string.Empty)
             {
                 return;
             }
-            if (System.IO.File.Exists(filename))
+            lock (Program.fileLock)
             {
-                requ.variables["_FILE"] = System.IO.File.ReadAllText(filename);
+                if (System.IO.File.Exists(filename))
+                {
+                    requ.variables["_FILE"] = System.IO.File.ReadAllText(filename);
+                }
             }
         }
 
-        private static void Kw_Appendfile(Request requ)
+        private void Kw_Appendfile(Request requ)
         {
-            string[] args = CodeParser.ParseLineIntoTokens(line);
+            string[] args = CodeParser.ParseLineIntoTokens(line, requ);
             string filename = Utils.GetString(args, requ, 1);
             string content = Utils.GetString(args, requ, 2);
 
@@ -269,27 +270,33 @@ namespace percentCool.Utilities
                 return;
             }
 
-            System.IO.File.AppendAllText(filename, content);
+            lock (Program.fileLock)
+            {
+                System.IO.File.AppendAllText(filename, content);
+            }
         }
 
-        private static void Kw_Rmfile(Request requ)
+        private void Kw_Rmfile(Request requ)
         {
-            string[] args = CodeParser.ParseLineIntoTokens(line);
+            string[] args = CodeParser.ParseLineIntoTokens(line, requ);
             string filename = Utils.GetString(args, requ, 1);
 
             if (filename == string.Empty)
             {
                 return;
             }
-            if (System.IO.File.Exists(filename))
+            lock (Program.fileLock)
             {
-                System.IO.File.Delete(filename);
+                if (System.IO.File.Exists(filename))
+                {
+                    System.IO.File.Delete(filename);
+                }
             }
         }
 
-        private static void Kw_Writefile(Request requ)
+        private void Kw_Writefile(Request requ)
         {
-            string[] args = CodeParser.ParseLineIntoTokens(line);
+            string[] args = CodeParser.ParseLineIntoTokens(line, requ);
             string filename = Utils.GetString(args, requ, 1);
             string content = Utils.GetString(args, requ, 2);
 
@@ -298,14 +305,17 @@ namespace percentCool.Utilities
                 return;
             }
 
-            System.IO.File.WriteAllText(filename, content);
+            lock (Program.fileLock)
+            {
+                System.IO.File.WriteAllText(filename, content);
+            }
         }
 
-        private static void Kw_Existing(Request requ)
+        private void Kw_Existing(Request requ)
         {
             // This is a special keyword that is used to check if a variable exists
 
-            string varName = CodeParser.ParseLineIntoTokens(line)[1];
+            string varName = CodeParser.ParseLineIntoTokens(line, requ)[1];
             if (!varName.StartsWith("$"))
             {
                 return;
@@ -336,9 +346,9 @@ namespace percentCool.Utilities
             }
         }
 
-        private static void Kw_Mail(Request requ)
+        private void Kw_Mail(Request requ)
         {
-            string[] args = CodeParser.ParseLineIntoTokens(line);
+            string[] args = CodeParser.ParseLineIntoTokens(line, requ);
             string to = Utils.GetString(args, requ, 1);
             string subject = Utils.GetString(args, requ, 2);
             string body = Utils.GetString(args, requ, 3);
@@ -361,9 +371,8 @@ namespace percentCool.Utilities
             SmtpServer.Send(mail);
         }
 
-        public static int Parse(string lineToParse, HttpListenerContext context, Request requ)
+        public int Parse(string lineToParse, HttpListenerContext context, Request requ)
         {
-            Utils.Init();
             line = lineToParse;
             ctx = context;
 
@@ -389,14 +398,13 @@ namespace percentCool.Utilities
         }
 
         #region Operators
-        public static void Op_DollarEquals(Request requ)
+        public void Op_DollarEquals(Request requ)
         {
-            string[] args = CodeParser.ParseLineIntoTokens(line);
+            string[] args = CodeParser.ParseLineIntoTokens(line, requ);
 
-            Utils.currentChar = 2;
             Program.FormattedPrint(Utils.GetString(args, requ, 1), requ);
         }
-        public static void Op_Dollar(Request requ)
+        public void Op_Dollar(Request requ)
         {
             if (line.Contains("@=="))
             {
@@ -438,7 +446,7 @@ namespace percentCool.Utilities
             }
             else
             {
-                Program.Error("Invalid argument for variable");
+                Program.Error("Invalid argument for variable", requ);
                 error = 1;
                 return;
             }
@@ -446,21 +454,19 @@ namespace percentCool.Utilities
         }
         #endregion
         #region Keywords
-        public static void Kw_Echo(Request requ)
+        public void Kw_Echo(Request requ)
         {
-            string[] args = CodeParser.ParseLineIntoTokens(line);
+            string[] args = CodeParser.ParseLineIntoTokens(line, requ);
 
-            Utils.currentChar = 5;
-            Program.pageData += Utils.GetString(args, requ, 1);
+            requ.pageData += Utils.GetString(args, requ, 1);
         }
 
-        public static void Kw_Rndmax(Request requ)
+        public void Kw_Rndmax(Request requ)
         {
-            string[] args = CodeParser.ParseLineIntoTokens(line);
+            string[] args = CodeParser.ParseLineIntoTokens(line, requ);
 
             if (args.Length > 1)
             {
-                Utils.currentChar = 7;
                 try
                 {
                     requ.randMax = int.Parse(Utils.GetString(args, requ, 1));
@@ -476,77 +482,71 @@ namespace percentCool.Utilities
             }
         }
 
-        public static void Kw_Hash(Request requ)
+        public void Kw_Hash(Request requ)
         {
-            string[] args = CodeParser.ParseLineIntoTokens(line);
+            string[] args = CodeParser.ParseLineIntoTokens(line, requ);
             string target = Utils.GetString(args, requ, 1, true);
 
             requ.variables.Add("_HASH", BCrypt.Net.BCrypt.HashPassword(target));
         }
 
-        public static void Kw_CompareHash(Request requ)
+        public void Kw_CompareHash(Request requ)
         {
-            string[] args = CodeParser.ParseLineIntoTokens(line);
+            string[] args = CodeParser.ParseLineIntoTokens(line, requ);
             string hash = Utils.GetString(args, requ, 1, true);
             string password = Utils.GetString(args, requ, 2, true);
 
             requ.variables.Add("_HASHVALID", BCrypt.Net.BCrypt.Verify(password, hash) ? "true" : "false");
         }
 
-        public static void Kw_Sessionset(Request requ)
+        public void Kw_Sessionset(Request requ)
         {
-            string[] args = CodeParser.ParseLineIntoTokens(line);
+            string[] args = CodeParser.ParseLineIntoTokens(line, requ);
 
             if (args.Length > 2)
             {
                 if (ctx.Request.Cookies["session"] == null)
                 {
-                    Program.Error("Session not set. Use newsession to create a session");
+                    Program.Error("Session not set. Use newsession to create a session", requ);
                     error = 1;
                     return;
                 }
-                List<string> sessionvalues = System.IO.File.ReadLines(System.IO.Path.Combine(Program.sessionpath, ctx.Request.Cookies["session"].Value)).Where(l => l.StartsWith(args[1])).ToList();
-                Utils.currentChar = 11 + args[1].Length;
-                sessionvalues.Add(args[1] + ":" + Utils.GetString(args, requ, 2));
-                System.IO.File.WriteAllLines(System.IO.Path.Combine(Program.sessionpath, ctx.Request.Cookies["session"].Value), sessionvalues);
+                string path = System.IO.Path.Combine(Program.sessionpath, ctx.Request.Cookies["session"].Value);
+                string value = Utils.GetString(args, requ, 2);
+                lock (Program.fileLock)
+                {
+                    List<string> sessionvalues = System.IO.File.ReadLines(path)
+                        .Where(l => !l.StartsWith(args[1] + ":", StringComparison.Ordinal)).ToList();
+                    sessionvalues.Add(args[1] + ":" + value);
+                    System.IO.File.WriteAllLines(path, sessionvalues);
+                }
 
             }
         }
 
-        public static void Kw_Sessionget(Request requ)
+        public void Kw_Sessionget(Request requ)
         {
-            string[] args = CodeParser.ParseLineIntoTokens(line);
+            string[] args = CodeParser.ParseLineIntoTokens(line, requ);
 
             if (args.Length > 1)
             {
                 if (ctx.Request.Cookies["session"] == null)
                 {
-                    Program.Error("Session not set. Use newsession to create a session");
+                    Program.Error("Session not set. Use newsession to create a session", requ);
                     error = 1;
                     return;
                 }
-                List<string> sessionvalues = System.IO.File.ReadLines(System.IO.Path.Combine(Program.sessionpath, ctx.Request.Cookies["session"].Value)).ToList();
-                sessionvalues.Reverse();
-                if (sessionvalues.Count > 0)
+                string path = System.IO.Path.Combine(Program.sessionpath, ctx.Request.Cookies["session"].Value);
+                lock (Program.fileLock)
                 {
-                    if (Program.IsVariable("_SESSIONGET", requ))
-                    {
-                        requ.variables.Remove("_SESSIONGET");
-                    }
-                    List<string> resultList = sessionvalues.Where(r => r.StartsWith(args[1])).ToList();
-                    requ.variables.Add("_SESSIONGET", resultList[0][(resultList[0].Split(":")[0].Length + 1)..]);
-                }
-                else
-                {
-                    if (Program.IsVariable("_SESSIONGET", requ))
-                    {
-                        requ.variables.Remove("_SESSIONGET");
-                    }
-                    requ.variables.Add("_SESSIONGET", "");
+                    string prefix = args[1] + ":";
+                    string value = System.IO.File.ReadLines(path)
+                        .LastOrDefault(r => r.StartsWith(prefix, StringComparison.Ordinal));
+                    requ.variables["_SESSIONGET"] = value == null ? "" : value[prefix.Length..];
                 }
             }
         }
-        public static void Kw_Newsession(Request requ)
+        public void Kw_Newsession(Request requ)
         {
 
             if (!requ.cookies.ContainsKey(ctx.Request.RemoteEndPoint.ToString()))
@@ -555,10 +555,15 @@ namespace percentCool.Utilities
                 {
                     return;
                 }
-                string session = Program.NewString(32);
-                while (System.IO.File.Exists(System.IO.Path.Combine(Program.sessionpath, session)))
+                string session;
+                lock (Program.fileLock)
                 {
                     session = Program.NewString(32);
+                    while (System.IO.File.Exists(System.IO.Path.Combine(Program.sessionpath, session)))
+                    {
+                        session = Program.NewString(32);
+                    }
+                    using var file = new FileStream(System.IO.Path.Combine(Program.sessionpath, session), FileMode.CreateNew);
                 }
                 ctx.Response.Cookies.Clear();
                 Cookie cookie = new Cookie("session", session)
@@ -570,7 +575,6 @@ namespace percentCool.Utilities
                 requ.cookies.Remove(ctx.Request.RemoteEndPoint.ToString());
 
                 requ.cookies.Add(ctx.Request.RemoteEndPoint.ToString(), cookie);
-                System.IO.File.Create(System.IO.Path.Combine(Program.sessionpath, ctx.Response.Cookies["session"].Value)).Close();
             }
 
             if (!Program.IsVariable("_ISSESSION", requ))
@@ -580,7 +584,7 @@ namespace percentCool.Utilities
 
         }
 
-        public static void Kw_If(Request requ)
+        public void Kw_If(Request requ)
         {
 
             if (line.Contains("="))
@@ -617,9 +621,9 @@ namespace percentCool.Utilities
                 }
             }
         }
-        public static void Kw_Getdate(Request requ)
+        public void Kw_Getdate(Request requ)
         {
-            string[] args = CodeParser.ParseLineIntoTokens(line);
+            string[] args = CodeParser.ParseLineIntoTokens(line, requ);
             if (args.Length > 1)
             {
                 if (Program.IsVariable(args[1], requ))
@@ -629,9 +633,9 @@ namespace percentCool.Utilities
                 requ.variables.Add(args[1], DateTime.UtcNow.ToString("yyyy-MM-dd"));
             }
         }
-        public static void Kw_Foreach(Request requ)
+        public void Kw_Foreach(Request requ)
         {
-            string[] args = CodeParser.ParseLineIntoTokens(line);
+            string[] args = CodeParser.ParseLineIntoTokens(line, requ);
 
             if (args.Length > 1) // Check for argument
             {
@@ -639,36 +643,36 @@ namespace percentCool.Utilities
                 {
                     if (Program.IsArray(args[1][1..], requ))
                     {
-                        Program.loopThrough = args[1];
-                        if (requ.arrays[Program.loopThrough[1..]].Count > 0)
+                        requ.loopThrough = args[1];
+                        if (requ.arrays[requ.loopThrough[1..]].Count > 0)
                         {
-                            Program.loopCount = 0;
+                            requ.loopCount = 0;
 
-                            Program.inLoop = true;
+                            requ.inLoop = true;
 
                             if (Program.IsVariable("i", requ))
                             {
                                 requ.variables.Remove("i");
                             }
-                            requ.variables.Add("i", requ.arrays[Program.loopThrough[1..]][Program.loopCount]);
+                            requ.variables.Add("i", requ.arrays[requ.loopThrough[1..]][requ.loopCount]);
                         }
                     }
                     else
                     {
-                        Program.Error("Not an array");
+                        Program.Error("Not an array", requ);
                         error = 1;
                         return;
                     }
                 }
                 else
                 {
-                    Program.Error("Variable expected");
+                    Program.Error("Variable expected", requ);
                     error = 1;
                     return;
                 }
             }
         }
-        public static void Kw_Sqlquery(Request requ)
+        public void Kw_Sqlquery(Request requ)
         {
             if (requ.database != null) // If connected
             {
@@ -676,14 +680,14 @@ namespace percentCool.Utilities
             }
             else
             {
-                Program.Error("Use sqlconnect before sqlquery");
+                Program.Error("Use sqlconnect before sqlquery", requ);
                 error = 1;
                 return;
             }
         }
-        public static void Kw_Escape(Request requ)
+        public void Kw_Escape(Request requ)
         {
-            string[] args = CodeParser.ParseLineIntoTokens(line);
+            string[] args = CodeParser.ParseLineIntoTokens(line, requ);
 
             if (args.Length > 1 && args[1][0] == '$')
             {
@@ -691,14 +695,14 @@ namespace percentCool.Utilities
             }
             else
             {
-                Program.Error("Variable expected");
+                Program.Error("Variable expected", requ);
                 error = 1;
                 return;
             }
         }
-        public static void Kw_Replace(Request requ)
+        public void Kw_Replace(Request requ)
         {
-            string[] args = CodeParser.ParseLineIntoTokens(line);
+            string[] args = CodeParser.ParseLineIntoTokens(line, requ);
             if (args.Length > 3 && args[1][0] == '$')
             {
                 if (Program.IsVariable(args[1][1..], requ))
@@ -708,17 +712,17 @@ namespace percentCool.Utilities
             }
             else
             {
-                Program.Error("Variable expected");
+                Program.Error("Variable expected", requ);
                 error = 1;
                 return;
             }
         }
-        public static void Kw_Sqlconnect(Request requ)  // Create a new connection
+        public void Kw_Sqlconnect(Request requ)  // Create a new connection
         {
-            string[] args = CodeParser.ParseLineIntoTokens(line);
+            string[] args = CodeParser.ParseLineIntoTokens(line, requ);
             if (args.Length != 5)
             {
-                Program.Error("Expected 4 arguments (sqlconnect)");
+                Program.Error("Expected 4 arguments (sqlconnect)", requ);
                 error = 1;
                 return;
             }
@@ -727,9 +731,9 @@ namespace percentCool.Utilities
 
         // Convert arrays to variables, an array containing "abc, a" will
         // make two variables called $a1 and $a2, $a1 contains abc and $a2 contains a
-        public static void Kw_Arraytovars(Request requ)
+        public void Kw_Arraytovars(Request requ)
         {
-            string[] args = CodeParser.ParseLineIntoTokens(line);
+            string[] args = CodeParser.ParseLineIntoTokens(line, requ);
 
             if (args[1].StartsWith("$"))
             {
@@ -748,7 +752,7 @@ namespace percentCool.Utilities
                 }
                 else
                 {
-                    Program.Error("Cannot find variable " + args[1][1..] + ", or not an array");
+                    Program.Error("Cannot find variable " + args[1][1..] + ", or not an array", requ);
                     error = 1;
                 }
             }

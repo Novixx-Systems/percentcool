@@ -26,5 +26,12 @@ namespace percentCool.Utilities
         public bool skipIfStmtElse = false;
         public bool skipElseStmt = false;
         public bool skipElseStmtB = false;
+        public string pageData = "";
+        public int lineNumber = 0;
+        public bool inLoop = false;
+        public string loopThrough;
+        public int loopCount = 0;
+        public int savedLoopInt = 0;
+        public readonly Parser parser = new();
     }
 }

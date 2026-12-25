@@ -8,24 +8,18 @@ namespace percentCool.Utilities
 {
     internal class CodeParser
     {
-        static int c = 0;
-        static string cStr = "";
-        static char currentChar => cStr[c];
-        static char previousChar => (c-1 >= 0 ? cStr[c-1] : '\0');
-        static char nextChar => (c + 1 < cStr.Length ? cStr[c + 1] : '\0');
-
-        public static string[] ParseLineIntoTokens(string inp)
+        public static string[] ParseLineIntoTokens(string inp, Request requ)
         {
-            c = 0;
-            cStr = inp;
-
             List<string> tokens = new List<string>();
 
             bool isReadingString = false;
             string temp = "";
 
-            while (c < cStr.Length)
+            for (int c = 0; c < inp.Length; c++)
             {
+                char currentChar = inp[c];
+                char previousChar = c > 0 ? inp[c - 1] : '\0';
+                char nextChar = c + 1 < inp.Length ? inp[c + 1] : '\0';
                 if(previousChar != '\\' && currentChar == '"')
                 {
                     if(isReadingString) {
@@ -53,13 +47,11 @@ namespace percentCool.Utilities
                         temp += (currentChar == '\\' && nextChar == '"') ? "" : currentChar;
                     }
                 }
-
-                c++;
             }
 
             if(isReadingString)
             {
-                Program.Error("Unterminated string");
+                Program.Error("Unterminated string", requ);
                 return new string[0];
             }
 
