@@ -104,7 +104,14 @@ namespace percentCool.Utilities
             string[] args = CodeParser.ParseLineIntoTokens(line, requ);
             double a = Utils.GetDouble(args, requ, 1);
             double b = Utils.GetDouble(args, requ, 2);
-            requ.variables.Add("_RESULT", (a + b).ToString());
+            if (requ.variables.ContainsKey("_RESULT"))
+            {
+                requ.variables["_RESULT"] = (a + b).ToString();
+            }
+            else
+            {
+                requ.variables.Add("_RESULT", (a + b).ToString());
+            }
         }
 
         public void Kw_Subtract(Request requ)
@@ -112,7 +119,14 @@ namespace percentCool.Utilities
             string[] args = CodeParser.ParseLineIntoTokens(line, requ);
             double a = Utils.GetDouble(args, requ, 1);
             double b = Utils.GetDouble(args, requ, 2);
-            requ.variables.Add("_RESULT", (a - b).ToString());
+            if (requ.variables.ContainsKey("_RESULT"))
+            {
+                requ.variables["_RESULT"] = (a - b).ToString();
+            }
+            else
+            {
+                requ.variables.Add("_RESULT", (a - b).ToString());
+            }
         }
 
         public void Kw_Multiply(Request requ)
@@ -120,7 +134,14 @@ namespace percentCool.Utilities
             string[] args = CodeParser.ParseLineIntoTokens(line, requ);
             double a = Utils.GetDouble(args, requ, 1);
             double b = Utils.GetDouble(args, requ, 2);
-            requ.variables.Add("_RESULT", (a * b).ToString());
+            if (requ.variables.ContainsKey("_RESULT"))
+            {
+                requ.variables["_RESULT"] = (a * b).ToString();
+            }
+            else
+            {
+                requ.variables.Add("_RESULT", (a * b).ToString());
+            }
         }
 
         public void Kw_Divide(Request requ)
@@ -128,7 +149,14 @@ namespace percentCool.Utilities
             string[] args = CodeParser.ParseLineIntoTokens(line, requ);
             double a = Utils.GetDouble(args, requ, 1);
             double b = Utils.GetDouble(args, requ, 2);
-            requ.variables.Add("_RESULT", (a / b).ToString());
+            if (requ.variables.ContainsKey("_RESULT"))
+            {
+                requ.variables["_RESULT"] = (a / b).ToString();
+            }
+            else
+            {
+                requ.variables.Add("_RESULT", (a / b).ToString());
+            }
         }
 
         // Urldecode and urlencode take a variable name and a value
@@ -548,7 +576,14 @@ namespace percentCool.Utilities
             string[] args = CodeParser.ParseLineIntoTokens(line, requ);
             string target = Utils.GetString(args, requ, 1, true);
 
-            requ.variables.Add("_HASH", BCrypt.Net.BCrypt.HashPassword(target));
+            if (requ.variables.ContainsKey("_HASH"))
+            {
+                requ.variables["_HASH"] = BCrypt.Net.BCrypt.HashPassword(target);
+            }
+            else
+            {
+                requ.variables.Add("_HASH", BCrypt.Net.BCrypt.HashPassword(target));
+            }
         }
 
         public void Kw_CompareHash(Request requ)
@@ -557,7 +592,14 @@ namespace percentCool.Utilities
             string hash = Utils.GetString(args, requ, 1, true);
             string password = Utils.GetString(args, requ, 2, true);
 
-            requ.variables.Add("_HASHVALID", BCrypt.Net.BCrypt.Verify(password, hash) ? "true" : "false");
+            if (requ.variables.ContainsKey("_HASHVALID"))
+            {
+                requ.variables["_HASHVALID"] = BCrypt.Net.BCrypt.Verify(password, hash) ? "true" : "false";
+            }
+            else
+            {
+                requ.variables.Add("_HASHVALID", BCrypt.Net.BCrypt.Verify(password, hash) ? "true" : "false");
+            }
         }
 
         public void Kw_Sessionset(Request requ)
