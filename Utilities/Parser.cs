@@ -89,6 +89,46 @@ namespace percentCool.Utilities
             keywords.Add("urldecode ", Kw_Urldecode);
             keywords.Add("urlencode ", Kw_Urlencode);
             #endregion
+
+            #region Math Keywords
+            keywords.Add("add ", Kw_Add);
+            keywords.Add("subtract ", Kw_Subtract);
+            keywords.Add("multiply ", Kw_Multiply);
+            keywords.Add("divide ", Kw_Divide);
+            #endregion
+        }
+
+        // Add, Subtract, Multiply, Divide Keywords
+        public void Kw_Add(Request requ)
+        {
+            string[] args = CodeParser.ParseLineIntoTokens(line, requ);
+            double a = Utils.GetDouble(args, requ, 1);
+            double b = Utils.GetDouble(args, requ, 2);
+            requ.variables.Add("_RESULT", (a + b).ToString());
+        }
+
+        public void Kw_Subtract(Request requ)
+        {
+            string[] args = CodeParser.ParseLineIntoTokens(line, requ);
+            double a = Utils.GetDouble(args, requ, 1);
+            double b = Utils.GetDouble(args, requ, 2);
+            requ.variables.Add("_RESULT", (a - b).ToString());
+        }
+
+        public void Kw_Multiply(Request requ)
+        {
+            string[] args = CodeParser.ParseLineIntoTokens(line, requ);
+            double a = Utils.GetDouble(args, requ, 1);
+            double b = Utils.GetDouble(args, requ, 2);
+            requ.variables.Add("_RESULT", (a * b).ToString());
+        }
+
+        public void Kw_Divide(Request requ)
+        {
+            string[] args = CodeParser.ParseLineIntoTokens(line, requ);
+            double a = Utils.GetDouble(args, requ, 1);
+            double b = Utils.GetDouble(args, requ, 2);
+            requ.variables.Add("_RESULT", (a / b).ToString());
         }
 
         // Urldecode and urlencode take a variable name and a value

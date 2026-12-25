@@ -65,5 +65,14 @@ namespace percentCool.Utilities
             }
             return returnValue;
         }
+        public static double GetDouble(string[] args, Request requ, int arg = 0)
+        {
+            string strValue = GetString(args, requ, arg);
+            if (double.TryParse(strValue, out double result))
+            {
+                return result;
+            }
+            return defaultReturnValue;
+        }
     }
 }
