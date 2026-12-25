@@ -41,6 +41,7 @@ namespace percentCool.Utilities
             keywords.Add("sanitize ", Kw_Sanitize);
             keywords.Add("replace ", Kw_Replace);
             keywords.Add("arraytovars ", Kw_Arraytovars);
+            keywords.Add("splitlines ", Kw_Splitlines);
             #endregion
 
             #region Session Keywords
@@ -142,6 +143,31 @@ namespace percentCool.Utilities
             else
             {
                 requ.variables.Add("_RESULT", (a * b).ToString());
+            }
+        }
+
+        public void Kw_Splitlines(Request requ)
+        {
+            string[] args = CodeParser.ParseLineIntoTokens(line, requ);
+            string input = Utils.GetString(args, requ, 1);
+            string outputArray = args[2];
+
+            if (input == string.Empty || outputArray == string.Empty || !outputArray.StartsWith("$"))
+            {
+                return;
+            }
+
+            outputArray = outputArray[1..];
+
+            string[] lines = input.Split(new[] { "\r\n", "\r", "\n" }, StringSplitOptions.None);
+
+            if (requ.variables.ContainsKey(outputArray))
+            {
+                requ.variables[outputArray] = string.Join("\n", lines);
+            }
+            else
+            {
+                requ.variables.Add(outputArray, string.Join("\n", lines));
             }
         }
 
