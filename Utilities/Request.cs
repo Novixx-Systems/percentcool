@@ -23,9 +23,6 @@ namespace percentCool.Utilities
         public string password;
         public MySqlConnection connection;
 
-        public bool skipIfStmtElse = false;
-        public bool skipElseStmt = false;
-        public bool skipElseStmtB = false;
         public string pageData = "";
         public int lineNumber = 0;
         public bool inLoop = false;

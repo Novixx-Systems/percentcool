@@ -435,9 +435,8 @@ namespace percentCool
                     }
                 }
             }
-            bool firstPercent;
-            int ifs = 1;
-            requ.skipIfStmtElse = false;
+            var branches = new Stack<(bool ParentActive, bool Matched)>();
+            bool active = true;
             for (var j = 0; j < code.Split(new char[] { '\n' }).Length; j++)
             {
                 requ.lineNumber++;
@@ -473,112 +472,64 @@ namespace percentCool
                         }
                     }
                 }
-                if (requ.skipElseStmt)
-                {
-                    if (requ.doingPercent)
-                    {
-                        if (line == "else")
-                        {
-                            requ.skipElseStmtB = true;
-                        }
-                        if (line == "stopif")
-                        {
-                            requ.skipElseStmtB = false;
-                            requ.skipElseStmt = false;
-                        }
-                    }
-                    if (requ.skipElseStmtB)
-                    {
-                        continue;
-                    }
-                }
-                if (string.IsNullOrEmpty(line))
-                {
-                    continue;
-                }
-                firstPercent = false;
+                if (string.IsNullOrEmpty(line)) continue;
                 if (line.StartsWith("<%cool"))
                 {
-                    requ.doingPercent = true;            // Enter percent mode
-                    firstPercent = true;
-                }
-                if (requ.doingPercent && !firstPercent)              // If we are in percent mode...
-                {
-                    if (line.StartsWith("//"))
-                    {
-                    }
-                    else if (line == "stopif")
-                    {
-                    }
-                    else if (line == "stoploop")
-                    {
-                    }
-                    else if (line == "else")
-                    {
-                    }
-                    // Include is not part of the parser
-                    else if (line.StartsWith("include "))  // Include
-                    {
-                        if (System.IO.File.Exists(line[8..]))
-                        {
-                            ParseCOOL(System.IO.File.ReadAllText(line[8..]), req, ctx, true, requ);
-                        }
-                        else
-                        {
-                            Error("Cannot open " + line[8..], requ);
-                        }
-                    }
-                    else if (line.StartsWith("%>"))
-                    {
-                        requ.doingPercent = false;
-                    }
-                    else if (!requ.skipIfStmtElse)
-                    {
-                        int t = requ.parser.Parse(line, ctx, requ);
-                        if (t == 2)
-                        {
-                            Error("Unknown statement " + line, requ);
-                            return;
-                        }
-                        if (requ.skipIfStmtElse)
-                        {
-                            ifs = -1;
-                        }
-                    }
-                }
-                else
-                {
-                    if (!firstPercent) requ.pageData += line + "\n";
-                }
-                if (requ.skipIfStmtElse)
-                {
-                    if (requ.doingPercent)
-                    {
-                        if (line.StartsWith("if "))
-                        {
-                            ifs += 1;
-                        }
-                        if (line == "else")
-                        {
-                            if (ifs <= 0)
-                            {
-                                requ.skipIfStmtElse = false; // endif
-                            }
-                        }
-                        else if (line == "stopif")
-                        {
-                            ifs--;
-                            if (ifs <= 0)
-                            {
-                                requ.skipIfStmtElse = false; // endif
-                            }
-                        }
-                    }
+                    requ.doingPercent = true;
                     continue;
+                }
+                if (!requ.doingPercent)
+                {
+                    if (active) requ.pageData += line + "\n";
+                    continue;
+                }
+                if (line.StartsWith("%>"))
+                {
+                    requ.doingPercent = false;
+                    continue;
+                }
+
+                // Consume structural tokens even inside an inactive branch.
+                if (line.StartsWith("if "))
+                {
+                    bool matched = active && Parser.EvaluateCondition(line, requ);
+                    branches.Push((active, matched));
+                    active = matched;
+                    continue;
+                }
+                if (line == "else")
+                {
+                    if (branches.TryPeek(out var branch))
+                        active = branch.ParentActive && !branch.Matched;
+                    continue;
+                }
+                if (line == "stopif")
+                {
+                    if (branches.TryPop(out var branch))
+                        active = branch.ParentActive;
+                    continue;
+                }
+                if (!active || line.StartsWith("//") || line == "stoploop") continue;
+
+                if (line.StartsWith("include "))
+                {
+                    if (File.Exists(line[8..]))
+                    {
+                        ParseCOOL(File.ReadAllText(line[8..]), req, ctx, true, requ);
+                        requ.doingPercent = true;
+                    }
+                    else
+                    {
+                        Error("Cannot open " + line[8..], requ);
+                    }
+                }
+                else if (requ.parser.Parse(line, ctx, requ) == 2)
+                {
+                    Error("Unknown statement " + line, requ);
+                    return;
                 }
             }
         }
-
 
         public static async Task HandleIncomingConnections()
         {
