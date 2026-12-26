@@ -62,4 +62,5 @@ Once escaped, the string can be used in SQL queries. It is recommended to use th
 
 For example, `escape $name` will escape the string in the variable `name`
 
-# I will update this later
+# agentic coding
+Because of modern day AI coding (also called vibe coding (aka AI slop, but well, it is what it is sadly), developers are increasingly relying on AI to write code for them. So percentCool has an [AI assistant system prompt file](AI_ASSISTANT.md) to help guide the AI in writing percentCool code correctly. Of course you can also use this file to learn from it yourself.
