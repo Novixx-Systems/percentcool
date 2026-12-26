@@ -90,6 +90,8 @@ namespace percentCool.Utilities
             #region Web Keywords
             keywords.Add("urldecode ", Kw_Urldecode);
             keywords.Add("urlencode ", Kw_Urlencode);
+            keywords.Add("httpget ", Kw_Httpget);
+            keywords.Add("httppost ", Kw_Httppost);
             #endregion
 
             #region Math Keywords
@@ -98,6 +100,51 @@ namespace percentCool.Utilities
             keywords.Add("multiply ", Kw_Multiply);
             keywords.Add("divide ", Kw_Divide);
             #endregion
+        }
+
+        public void Kw_Httpget(Request requ)
+        {
+            string[] args = CodeParser.ParseLineIntoTokens(line, requ);
+            string url = Utils.GetString(args, requ, 1);
+            string outputVar = args[2];
+
+            if (url == string.Empty || outputVar == string.Empty || !outputVar.StartsWith("$"))
+            {
+                throw new Exception("Invalid arguments for httpget");
+            }
+
+            string response = Utils.HttpGet(url);
+            if (requ.variables.ContainsKey(outputVar))
+            {
+                requ.variables[outputVar] = response;
+            }
+            else
+            {
+                requ.variables.Add(outputVar, response);
+            }
+        }
+
+        public void Kw_Httppost(Request requ)
+        {
+            string[] args = CodeParser.ParseLineIntoTokens(line, requ);
+            string url = Utils.GetString(args, requ, 1);
+            string postData = Utils.GetString(args, requ, 2);
+            string outputVar = args[3];
+
+            if (url == string.Empty || postData == string.Empty || outputVar == string.Empty || !outputVar.StartsWith("$"))
+            {
+                throw new Exception("Invalid arguments for httppost");
+            }
+
+            string response = Utils.HttpPost(url, postData);
+            if (requ.variables.ContainsKey(outputVar))
+            {
+                requ.variables[outputVar] = response;
+            }
+            else
+            {
+                requ.variables.Add(outputVar, response);
+            }
         }
 
         // Add, Subtract, Multiply, Divide Keywords
