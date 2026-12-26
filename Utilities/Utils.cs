@@ -48,6 +48,18 @@ namespace percentCool.Utilities
             sb.Append(text, p, text.Length - p);
             return sb.ToString();
         }
+        public static string HttpGet(string url)
+        {
+            using WebClient client = new WebClient();
+            return client.DownloadString(url);
+        }
+
+        public static string HttpPost(string url, string postData)
+        {
+            using WebClient client = new WebClient();
+            client.Headers[HttpRequestHeader.ContentType] = "application/x-www-form-urlencoded";
+            return client.UploadString(url, postData);
+        }
         public static string GetString(string[] args, Request requ, int arg = 0, bool noSpace = true)
         {
             string returnValue;

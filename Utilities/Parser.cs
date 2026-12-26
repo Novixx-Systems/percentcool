@@ -113,7 +113,7 @@ namespace percentCool.Utilities
                 throw new Exception("Invalid arguments for httpget");
             }
 
-            string response = Utils.HttpGet(url);
+            string response = Utils.HttpGet(url); 
             if (requ.variables.ContainsKey(outputVar))
             {
                 requ.variables[outputVar] = response;
