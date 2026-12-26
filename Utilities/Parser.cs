@@ -786,7 +786,114 @@ namespace percentCool.Utilities
         public void Kw_If(Request requ)
         {
 
-            if (line.Contains("="))
+            // if (line.Contains("="))
+            // check if = is present in the line, at the correct position for an if statement
+            bool hasEquals = false;
+            bool hasLessThan = false;
+            bool hasGreaterThan = false;
+            int idx = 0;
+            foreach (string part in line.Split(' '))
+            {
+                if (part == "=")
+                {
+                    hasEquals = true;
+                    break;
+                }
+                if (part == "<")
+                {
+                    hasLessThan = true;
+                    break;
+                }
+                if (part == ">")
+                {
+                    hasGreaterThan = true;
+                    break;
+                }
+                idx++;
+                if (idx > 1)
+                {
+                    break;
+                }
+            }
+            if (hasLessThan)
+            {
+                string toCheck = line[3..].Split("<")[0].TrimEnd();
+                if (line.Substring(3, 1) == "$" && Program.IsVariable(line[4..].Split("<")[0].Trim(), requ))
+                {
+                    requ.variables.TryGetValue(line[4..].Split("<")[0].TrimEnd(), out string varcont);
+                    toCheck = varcont;
+                }
+                string secondCheck = line[3..].Split("<")[1].TrimStart();
+                if (line.Split("<")[1].Trim() == "NULL" && !Program.IsVariable(line[4..].Split("<")[0].Trim(), requ))
+                {
+                    toCheck = null;
+                    secondCheck = null;
+                }
+                if (line.Split("<")[1].Trim() == "NOTHING")
+                {
+                    secondCheck = "";
+                }
+                if (line.Split("<")[1].Trim()[..1] == "$" && Program.IsVariable(line[4..].Split("<")[1].Trim()[1..], requ))
+                {
+                    requ.variables.TryGetValue(line[4..].Split("<")[1].Trim()[1..], out string varcont);
+                    secondCheck = varcont;
+                }
+                if (toCheck != null && secondCheck != null && double.TryParse(toCheck, out double toCheckNum) && double.TryParse(secondCheck, out double secondCheckNum))
+                {
+                    if (toCheckNum >= secondCheckNum)
+                    {
+                        requ.skipIfStmtElse = true;
+                    }
+                    else
+                    {
+                        requ.skipElseStmt = true;
+                    }
+                }
+                else
+                {
+                    requ.skipIfStmtElse = true;
+                }
+            }
+            else if (hasGreaterThan)
+            {
+                string toCheck = line[3..].Split(">")[0].TrimEnd();
+                if (line.Substring(3, 1) == "$" && Program.IsVariable(line[4..].Split(">")[0].Trim(), requ))
+                {
+                    requ.variables.TryGetValue(line[4..].Split(">")[0].TrimEnd(), out string varcont);
+                    toCheck = varcont;
+                }
+                string secondCheck = line[3..].Split(">")[1].TrimStart();
+                if (line.Split(">")[1].Trim() == "NULL" && !Program.IsVariable(line[4..].Split(">")[0].Trim(), requ))
+                {
+                    toCheck = null;
+                    secondCheck = null;
+                }
+                if (line.Split(">")[1].Trim() == "NOTHING")
+                {
+                    secondCheck = "";
+                }
+                if (line.Split(">")[1].Trim()[..1] == "$" && Program.IsVariable(line[4..].Split(">")[1].Trim()[1..], requ))
+                {
+                    requ.variables.TryGetValue(line[4..].Split(">")[1].Trim()[1..], out string varcont);
+                    secondCheck = varcont;
+                }
+                if (toCheck != null && secondCheck != null && double.TryParse(toCheck, out double toCheckNum) && double.TryParse(secondCheck, out double secondCheckNum))
+                {
+                    if (toCheckNum <= secondCheckNum)
+                    {
+                        requ.skipIfStmtElse = true;
+                    }
+                    else
+                    {
+                        requ.skipElseStmt = true;
+                    }
+                }
+                else
+                {
+                    requ.skipIfStmtElse = true;
+                }
+            }
+            else if (hasEquals)
             {
                 string toCheck = line[3..].Split("=")[0].TrimEnd();        // Just some stuff that makes
                                                                            // it contain the first argument
