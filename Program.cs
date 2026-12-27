@@ -25,7 +25,7 @@ namespace percentCool
         public static string sessionpath;
         public static readonly object fileLock = new();
 
-        public static string version = "1.3";
+        public static string version = "1.4-dev";
         public static HttpListener listener;
         public static string url = "http://*:8000/";
         public static long requestCount = 0;
