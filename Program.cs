@@ -395,10 +395,9 @@ namespace percentCool
                                 {
                                     // Upload file
                                     Console.ForegroundColor = ConsoleColor.Yellow;
-                                    Console.WriteLine("percentCool warning: File upload detected, this is still experimental and may not work for binaries");
                                     Console.ForegroundColor = ConsoleColor.White;
                                     string tempFileName = "atm_" + random.NextInt64(10101010101010, 99999999999999).ToString() + ".aks";
-                                    Utils.SaveFile(req.ContentEncoding.GetString(reqs), tempFileName); // Save it
+                                    Utils.SaveFile(reqs, tempFileName); // Save it
                                     if (IsVariable("post." + name, requ))
                                     {
                                         requ.variables.Remove("post." + name);

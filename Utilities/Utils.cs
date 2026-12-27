@@ -27,6 +27,12 @@ namespace percentCool.Utilities
             file.Write(buffer);
             file.Close();
         }
+        public static void SaveFile(byte[] buffer, string fname)
+        {
+            FileStream file = new FileStream(fname, FileMode.CreateNew);
+            file.Write(buffer);
+            file.Close();
+        }
         //TODO add comment what this is used for
         public static string ReplaceWord(this string text, string word, string bywhat)
         {
