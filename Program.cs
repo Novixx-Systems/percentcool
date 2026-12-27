@@ -682,6 +682,19 @@ namespace percentCool
 
         public static void Main()
         {
+            if (Environment.GetCommandLineArgs().Length > 1)
+            {
+                string scriptPath = Environment.GetCommandLineArgs()[1];
+                if (File.Exists(scriptPath))
+                {
+                    Request requ = new Request();
+                    requ.randMax = 0;
+                    requ.pageData = "";
+                    ParseCOOL(File.ReadAllText(scriptPath), new WebContext(), false, requ);
+                    Console.WriteLine(requ.pageData);
+                    return;
+                }
+            }
             bool startAsFastcgi = false;
             // Check for file .cfg
             if (File.Exists(Path.Combine(Environment.CurrentDirectory, "cool.cfg")))
