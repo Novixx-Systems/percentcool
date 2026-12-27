@@ -109,7 +109,9 @@ namespace percentCool.Utilities
 
             if (url == string.Empty || outputVar == string.Empty || !outputVar.StartsWith("$"))
             {
-                throw new Exception("Invalid arguments for httpget");
+                Program.Error("Invalid arguments for httpget", requ);
+                error = 1;
+                return;
             }
 
             string response = Utils.HttpGet(url); 
@@ -132,7 +134,9 @@ namespace percentCool.Utilities
 
             if (url == string.Empty || postData == string.Empty || outputVar == string.Empty || !outputVar.StartsWith("$"))
             {
-                throw new Exception("Invalid arguments for httppost");
+                Program.Error("Invalid arguments for httppost", requ);
+                error = 1;
+                return;
             }
 
             string response = Utils.HttpPost(url, postData);
