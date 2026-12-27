@@ -14,6 +14,13 @@ percentCool includes its own built-in HTTP web server (listening on port `8000` 
 - Both `.cool` and `.html` files are executed as percentCool templates and served as `text/html`.
 - Other files (images, audio, binaries, plain text) are served directly as static assets.
 
+FastCGI mode is supported on Unix systems and can be enabled via `fastcgi=true` in `cool.cfg`.
+You can also run a single percentCool script in CLI mode by passing its path as the first command-line argument when starting the interpreter, e.g.
+
+```bash
+percentCool myscript.cool
+```
+
 ---
 
 # 2. Mixing HTML and percentCool Code
