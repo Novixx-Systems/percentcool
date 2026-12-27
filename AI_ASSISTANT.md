@@ -21,6 +21,11 @@ You can also run a single percentCool script in CLI mode by passing its path as 
 percentCool myscript.cool
 ```
 
+If you need to run a percentCool script via the cli, first ask the user for the path to percentCool executable. Then use that path to invoke the script, for example:
+
+```bash
+/path/to/percentCool myscript.cool
+```
 ---
 
 # 2. Mixing HTML and percentCool Code
@@ -408,12 +413,31 @@ echo "<p>Hello</p>
 %>
 ```
 
-Single word strings must not be enclosed in quotes. For example:
+In variable assignments, strings must not be enclosed in quotes. For example:
 
 ```html
 <%cool
-echo hello // CORRECT
-echo "hello" // INCORRECT (literally contains quotes in the string ("\"hello\""))
+$mystring = hello // CORRECT
+$mystring = "hello" // INCORRECT (literally contains quotes in the string ("\"hello\""))
 ```
 
+- Assignments: Everything after = is treated as the value, including quotation marks.
+- Commands: Arguments are tokenized, with quotation marks grouping multiple words into a single argument. echo consumes only the first argument.
+
 THOSE ARE THE ONLY SUPPORTED KEYWORDS, OPERATORS, AND CONSTRUCTS IN PERCENTCOOL!
+
+# 10. Other Notes
+
+- You can't use inline <%cool ... %> blocks within HTML, e.g. you can't do:
+
+```html
+<p><%cool echo "World" %></p> <!-- INCORRECT -->
+
+Instead, you must use `<%cool` on its own line and close it with `%>` on its own line as well:
+
+```html
+<%cool
+echo "<p>Hello</p>"
+echo "<p>World</p>"
+%>
+```
