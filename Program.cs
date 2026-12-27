@@ -10,6 +10,7 @@ using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Net;
+using System.Net.Sockets;
 using System.Text;
 using System.Text.RegularExpressions;
 using System.Threading;
@@ -110,8 +111,8 @@ namespace percentCool
             {
                 return null;
             }
-            using System.IO.Stream body = request.InputStream; // here we have data
-            using var reader = new System.IO.StreamReader(body, request.ContentEncoding);
+            using Stream body = request.InputStream; // here we have data
+            using var reader = new StreamReader(body, request.ContentEncoding);
             return request.ContentEncoding.GetBytes(reader.ReadToEnd());
         }
         //open connection to database
@@ -261,7 +262,7 @@ namespace percentCool
             requ.pageData = errorContent;
             lock (fileLock)
             {
-                System.IO.File.AppendAllText("error_log", errorContent + "\n");
+                File.AppendAllText("error_log", errorContent + "\n");
             }
             Console.ForegroundColor = ConsoleColor.Red;
             Console.WriteLine(errorContent);
@@ -336,7 +337,7 @@ namespace percentCool
             return Output.ToString().Trim();
         }
         // Parse COOL code
-        public static void ParseCOOL(string code, HttpListenerRequest req, HttpListenerContext ctx, bool included, Request requ)
+        public static void ParseCOOL(string code, WebContext ctx, bool included, Request requ)
         {
             if (!included)
             {
@@ -352,37 +353,37 @@ namespace percentCool
                     }
                     foreach (var item in requ.cookies.Where(kvp => kvp.Value == cookie).ToList())
                     {
-                        if (ctx.Request.RemoteEndPoint.ToString() == item.Key)
+                        if (ctx.RemoteEndPoint == item.Key)
                         {
-                            ctx.Response.Cookies.Add(cookie);
+                            ctx.ResponseCookies.Add(cookie);
                         }
                     }
                 }
                 requ.variables.Add("_TIME", DateTime.UtcNow.ToString("hh:mm:ss"));
                 requ.variables.Add("_DATE", DateTime.UtcNow.ToString("yyyy-MM-dd"));
                 requ.doingPercent = false;
-                byte[] reqs = GetRequestPostData(req);
-                foreach (string item in req.QueryString)
+                byte[] reqs = ctx.Body;
+                foreach (string item in ctx.QueryString)
                 {
                     if (IsVariable("url." + item, requ))
                     {
                         requ.variables.Remove("url." + item);
                     }
-                    requ.variables.Add("url." + item, HttpUtility.UrlDecode(req.QueryString[item]));
+                    requ.variables.Add("url." + item, HttpUtility.UrlDecode(ctx.QueryString[item]));
                 }
-                if (reqs != null)                       // Get post request into variable
+                if (reqs != null && reqs.Length > 0)                       // Get post request into variable
                 {
                     bool isMultipartFormdata = false;
-                    if (req.ContentType != null)
+                    if (ctx.ContentType != null)
                     {
-                        if (req.ContentType.Contains("multipart/form-data;"))
+                        if (ctx.ContentType.Contains("multipart/form-data;"))
                         {
                             isMultipartFormdata = true;
                         }
                     }
                     if (isMultipartFormdata)
                     {
-                        string[] reqsArr = req.ContentEncoding.GetString(reqs).Split(new string[] { "\r\n" }, StringSplitOptions.None);
+                        string[] reqsArr = ctx.ContentEncoding.GetString(reqs).Split(new string[] { "\r\n" }, StringSplitOptions.None);
                         foreach (string reqsItem in reqsArr)
                         {
                             if (reqsItem.Contains("name=\""))
@@ -418,15 +419,15 @@ namespace percentCool
                     }
                     else
                     {
-                        string[] eq = req.ContentEncoding.GetString(reqs).Split(new string[] { "&" }, StringSplitOptions.None);
+                        string[] eq = ctx.ContentEncoding.GetString(reqs).Split(new string[] { "&" }, StringSplitOptions.None);
                         foreach (string eqStr in eq)
                         {
                             string[] nd = eqStr.Split("=");
-                            if (nd != null)
+                            if (nd != null && nd.Length >= 2)
                             {
                                 if (IsVariable("post." + nd[0], requ))
                                 {
-                                    requ.variables.Remove(nd[0]);
+                                    requ.variables.Remove("post." + nd[0]);
                                 }
                                 requ.variables.Add("post." + nd[0], HttpUtility.UrlDecode(nd[1]));
                             }
@@ -512,9 +513,14 @@ namespace percentCool
 
                 if (line.StartsWith("include "))
                 {
-                    if (File.Exists(line[8..]))
+                    string includePath = line[8..];
+                    if (!string.IsNullOrEmpty(ctx.DocumentRoot) && !Path.IsPathRooted(includePath))
                     {
-                        ParseCOOL(File.ReadAllText(line[8..]), req, ctx, true, requ);
+                        includePath = Path.Combine(ctx.DocumentRoot, includePath);
+                    }
+                    if (File.Exists(includePath))
+                    {
+                        ParseCOOL(File.ReadAllText(includePath), ctx, true, requ);
                         requ.doingPercent = true;
                     }
                     else
@@ -539,101 +545,133 @@ namespace percentCool
             }
         }
 
-        private static async Task HandleRequest(HttpListenerContext ctx)
+        internal static byte[] ProcessRequest(WebContext ctx)
         {
-            HttpListenerResponse resp = ctx.Response;
             try
             {
                 byte[] data = null;
                 Request requ = new Request();
                 requ.randMax = 0;
-                HttpListenerRequest req = ctx.Request;
 
                 // Print out some info about the request
                 Console.WriteLine("Request #: {0}", Interlocked.Increment(ref requestCount));
-                Console.WriteLine(req.Url.ToString());
-                Console.WriteLine(req.HttpMethod);
-                Console.WriteLine(req.UserHostName);
-                Console.WriteLine(req.UserAgent);
+                Console.WriteLine(ctx.RawUrl);
+                Console.WriteLine(ctx.HttpMethod);
+                Console.WriteLine(ctx.Host);
+                Console.WriteLine(ctx.UserAgent);
                 Console.WriteLine();
                 requ.pageData = notFoundPage;
-                if (System.IO.File.Exists(req.Url.AbsolutePath[1..]))
+
+                string requestPath = ctx.Path.Length > 0 && ctx.Path[0] == '/' ? ctx.Path[1..] : ctx.Path;
+                if (!string.IsNullOrEmpty(ctx.DocumentRoot) && !Path.IsPathFullyQualified(ctx.DocumentRoot))
                 {
-                    requ.where = Path.GetExtension(req.Url.AbsolutePath).TrimStart('.');
+                    throw new InvalidOperationException("FastCGI DOCUMENT_ROOT must be an absolute path.");
+                }
+                if (!string.IsNullOrEmpty(ctx.ScriptFilename))
+                {
+                    if (!Path.IsPathFullyQualified(ctx.ScriptFilename))
+                    {
+                        throw new InvalidOperationException("FastCGI SCRIPT_FILENAME must be an absolute path.");
+                    }
+                    requestPath = ctx.ScriptFilename;
+                }
+                else if (!string.IsNullOrEmpty(ctx.DocumentRoot))
+                {
+                    string root = Path.GetFullPath(ctx.DocumentRoot);
+                    requestPath = Path.GetFullPath(requestPath, root);
+                    if (requestPath != root && !requestPath.StartsWith(Path.EndsInDirectorySeparator(root) ? root : root + Path.DirectorySeparatorChar, StringComparison.Ordinal))
+                    {
+                        throw new InvalidOperationException("FastCGI request path is outside DOCUMENT_ROOT.");
+                    }
+                }
+                if (File.Exists(requestPath))
+                {
+                    requ.where = Path.GetExtension(requestPath).TrimStart('.');
                     if (requ.where == "html" || requ.where == "cool")
                     {
                         requ.pageData = "";
-                        ParseCOOL(System.IO.File.ReadAllText(req.Url.AbsolutePath[1..]), req, ctx, false, requ);
+                        ParseCOOL(File.ReadAllText(requestPath), ctx, false, requ);
                     }
                     else
                     {
-                        data = System.IO.File.ReadAllBytes(req.Url.AbsolutePath[1..]);
+                        data = File.ReadAllBytes(requestPath);
                     }
                 }
                 else
                 {
-                    if (System.IO.File.Exists(System.IO.Path.Combine(Environment.CurrentDirectory, req.Url.AbsolutePath[1..], "index.cool")))
+                    if (File.Exists(Path.Combine(requestPath, "index.cool")))
                     {
                         requ.pageData = "";
-                        ParseCOOL(System.IO.File.ReadAllText(System.IO.Path.Combine(Environment.CurrentDirectory, req.Url.AbsolutePath[1..], "index.cool")), req, ctx, false, requ);
+                        ParseCOOL(File.ReadAllText(Path.Combine(requestPath, "index.cool")), ctx, false, requ);
                         requ.where = "cool";
                     }
-                    else if (System.IO.File.Exists(System.IO.Path.Combine(Environment.CurrentDirectory, req.Url.AbsolutePath[1..], "index.html")))
+                    else if (File.Exists(Path.Combine(requestPath, "index.html")))
                     {
                         requ.pageData = "";
-                        ParseCOOL(System.IO.File.ReadAllText(System.IO.Path.Combine(Environment.CurrentDirectory, req.Url.AbsolutePath[1..], "index.html")), req, ctx, false, requ);
+                        ParseCOOL(File.ReadAllText(Path.Combine(requestPath, "index.html")), ctx, false, requ);
                         requ.where = "html";
                     }
                 }
 
                 // Write the response info
                 data ??= Encoding.UTF8.GetBytes(requ.pageData);
-                
+
                 if (requ.where == "html" || requ.where == "cool")
                 {
-                    resp.ContentType = "text/html";
+                    ctx.ResponseContentType = "text/html";
                 }
                 else if (requ.where == "png")
                 {
-                    resp.ContentType = "image/png";
+                    ctx.ResponseContentType = "image/png";
                 }
                 else if (requ.where == "jpg" || requ.where == "jpeg")
                 {
-                    resp.ContentType = "image/jpeg";
+                    ctx.ResponseContentType = "image/jpeg";
                 }
                 else if (requ.where == "mp3")
                 {
-                    resp.ContentType = "audio/mpeg";
+                    ctx.ResponseContentType = "audio/mpeg";
                 }
                 else if (requ.where == "exe" || requ.where == "zip" || requ.where == "7z" || requ.where == "rar" || requ.where == "apk" || requ.where == "dll")
                 {
-                    resp.ContentType = "application/octet-stream";
+                    ctx.ResponseContentType = "application/octet-stream";
                 }
                 else
                 {
-                    resp.ContentType = "text/plain";
+                    ctx.ResponseContentType = "text/plain";
                 }
-                resp.ContentEncoding = Encoding.UTF8;
+                ctx.ResponseContentEncoding = Encoding.UTF8;
+                return data;
+            }
+            catch (Exception ex)
+            {
+                Console.Error.WriteLine("Request failed: " + ex);
+                ctx.StatusCode = 500;
+                ctx.ResponseContentType = "text/plain";
+                ctx.ResponseContentEncoding = Encoding.UTF8;
+                return Encoding.UTF8.GetBytes("Internal Server Error");
+            }
+        }
+
+        private static async Task HandleRequest(HttpListenerContext ctx)
+        {
+            HttpListenerResponse resp = ctx.Response;
+            try
+            {
+                WebContext webCtx = WebContext.FromHttpListener(ctx);
+                byte[] data = ProcessRequest(webCtx);
+
+                resp.StatusCode = webCtx.StatusCode;
+                resp.ContentType = webCtx.ResponseContentType;
+                resp.ContentEncoding = webCtx.ResponseContentEncoding;
                 resp.ContentLength64 = data.LongLength;
 
                 // Write out to the response stream (asynchronously), then close it
                 await resp.OutputStream.WriteAsync(data);
             }
-            catch (Exception ex)
+            catch (Exception responseError) when (responseError is HttpListenerException || responseError is IOException || responseError is ObjectDisposedException || responseError is InvalidOperationException)
             {
-                Console.Error.WriteLine("Request failed: " + ex);
-                try
-                {
-                    resp.StatusCode = 500;
-                    byte[] error = Encoding.UTF8.GetBytes("Internal Server Error");
-                    resp.ContentType = "text/plain";
-                    resp.ContentLength64 = error.Length;
-                    await resp.OutputStream.WriteAsync(error);
-                }
-                catch (Exception responseError) when (responseError is HttpListenerException || responseError is IOException || responseError is ObjectDisposedException || responseError is InvalidOperationException)
-                {
-                    Console.Error.WriteLine("Could not send error response: " + responseError.Message);
-                }
+                Console.Error.WriteLine("Could not send error response: " + responseError.Message);
             }
             finally
             {
@@ -644,29 +682,69 @@ namespace percentCool
 
         public static void Main()
         {
+            bool startAsFastcgi = false;
             // Check for file .cfg
-            if (System.IO.File.Exists(System.IO.Path.Combine(Environment.CurrentDirectory, "cool.cfg")))
+            if (File.Exists(Path.Combine(Environment.CurrentDirectory, "cool.cfg")))
             {
-                string[] lines = System.IO.File.ReadAllLines(System.IO.Path.Combine(Environment.CurrentDirectory, "cool.cfg"));
+                string[] lines = File.ReadAllLines(Path.Combine(Environment.CurrentDirectory, "cool.cfg"));
                 foreach (string line in lines)
                 {
                     if (line.StartsWith("url="))
                     {
                         url = line[4..];
                     }
+                    if (line.StartsWith("fastcgi="))
+                    {
+                        startAsFastcgi = line[8..].ToLower() == "true";
+                    }
+                    if (line.StartsWith("cwd="))
+                    {
+                        Environment.CurrentDirectory = line[4..];
+                    }
                 }
             }
             Console.WriteLine("percentCool version " + version);
-            if (!System.IO.Directory.Exists(System.IO.Path.Combine(Environment.CurrentDirectory, "www")))
+            if (!Directory.Exists(Path.Combine(Environment.CurrentDirectory, "www")))
             {
-                System.IO.Directory.CreateDirectory(System.IO.Path.Combine(Environment.CurrentDirectory, "www"));
+                Directory.CreateDirectory(Path.Combine(Environment.CurrentDirectory, "www"));
             }
-            if (!System.IO.Directory.Exists(System.IO.Path.Combine(Environment.CurrentDirectory, "sessions")))
+            if (!Directory.Exists(Path.Combine(Environment.CurrentDirectory, "sessions")))
             {
-                System.IO.Directory.CreateDirectory(System.IO.Path.Combine(Environment.CurrentDirectory, "sessions"));
+                Directory.CreateDirectory(Path.Combine(Environment.CurrentDirectory, "sessions"));
             }
-            sessionpath = System.IO.Path.Combine(Environment.CurrentDirectory, "sessions");
-            Environment.CurrentDirectory = System.IO.Path.Combine(Environment.CurrentDirectory, "www");
+            sessionpath = Path.Combine(Environment.CurrentDirectory, "sessions");
+            Environment.CurrentDirectory = Path.Combine(Environment.CurrentDirectory, "www");
+
+            if (startAsFastcgi)
+            {
+                // Must be unix
+                if (Environment.OSVersion.Platform != PlatformID.Unix)
+                {
+                    Console.WriteLine("FastCGI mode is only supported on Unix systems.");
+                    return;
+                }
+                const string socketPath = "/run/percentcool/percentcool.sock";
+                if (!Directory.Exists("/run/percentcool"))
+                {
+                    Directory.CreateDirectory("/run/percentcool");
+                }
+                if (File.Exists(socketPath))
+                {
+                    File.Delete(socketPath);
+                }
+                UnixDomainSocketEndPoint endPoint = new UnixDomainSocketEndPoint(socketPath);
+                using Socket fastcgiSocket = new Socket(AddressFamily.Unix, SocketType.Stream, ProtocolType.Unspecified);
+                fastcgiSocket.Bind(endPoint);
+                fastcgiSocket.Listen(128);
+#pragma warning disable CA1416 // Validate platform compatibility
+                File.SetUnixFileMode(socketPath,
+                    UnixFileMode.UserRead | UnixFileMode.UserWrite |
+                    UnixFileMode.GroupRead | UnixFileMode.GroupWrite);
+#pragma warning restore CA1416 // Validate platform compatibility
+                Console.WriteLine("FastCGI server listening on " + socketPath);
+                FastCgiServer.RunAsync(fastcgiSocket, ProcessRequest).GetAwaiter().GetResult();
+                return;
+            }
 
             // Create a Http server and start listening for incoming connections
             listener = new HttpListener();

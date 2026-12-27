@@ -350,3 +350,5 @@ MigrationBackup/
 .ionide/
 open-data/
 www/
+sessions/
+cool.cfg

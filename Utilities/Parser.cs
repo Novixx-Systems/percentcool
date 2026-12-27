@@ -15,7 +15,7 @@ namespace percentCool.Utilities
     {
         private int error = 0;
         private string line;
-        private HttpListenerContext ctx;
+        private WebContext ctx;
         
         private readonly Dictionary<string, Action<Request>> keywords = new();
 
@@ -559,7 +559,7 @@ namespace percentCool.Utilities
             SmtpServer.Send(mail);
         }
 
-        public int Parse(string lineToParse, HttpListenerContext context, Request requ)
+        public int Parse(string lineToParse, WebContext context, Request requ)
         {
             line = lineToParse;
             ctx = context;
@@ -707,13 +707,13 @@ namespace percentCool.Utilities
 
             if (args.Length > 2)
             {
-                if (ctx.Request.Cookies["session"] == null)
+                if (ctx.RequestCookies["session"] == null)
                 {
                     Program.Error("Session not set. Use newsession to create a session", requ);
                     error = 1;
                     return;
                 }
-                string path = System.IO.Path.Combine(Program.sessionpath, ctx.Request.Cookies["session"].Value);
+                string path = System.IO.Path.Combine(Program.sessionpath, ctx.RequestCookies["session"].Value);
                 string value = Utils.GetString(args, requ, 2);
                 lock (Program.fileLock)
                 {
@@ -732,13 +732,13 @@ namespace percentCool.Utilities
 
             if (args.Length > 1)
             {
-                if (ctx.Request.Cookies["session"] == null)
+                if (ctx.RequestCookies["session"] == null)
                 {
                     Program.Error("Session not set. Use newsession to create a session", requ);
                     error = 1;
                     return;
                 }
-                string path = System.IO.Path.Combine(Program.sessionpath, ctx.Request.Cookies["session"].Value);
+                string path = System.IO.Path.Combine(Program.sessionpath, ctx.RequestCookies["session"].Value);
                 lock (Program.fileLock)
                 {
                     string prefix = args[1] + ":";
@@ -751,9 +751,9 @@ namespace percentCool.Utilities
         public void Kw_Newsession(Request requ)
         {
 
-            if (!requ.cookies.ContainsKey(ctx.Request.RemoteEndPoint.ToString()))
+            if (!requ.cookies.ContainsKey(ctx.RemoteEndPoint))
             {
-                if (ctx.Request.Cookies["session"] != null && File.Exists(System.IO.Path.Combine(Program.sessionpath, ctx.Request.Cookies["session"].Value)))
+                if (ctx.RequestCookies["session"] != null && File.Exists(System.IO.Path.Combine(Program.sessionpath, ctx.RequestCookies["session"].Value)))
                 {
                     return;
                 }
@@ -767,16 +767,16 @@ namespace percentCool.Utilities
                     }
                     using var file = new FileStream(System.IO.Path.Combine(Program.sessionpath, session), FileMode.CreateNew);
                 }
-                ctx.Response.Cookies.Clear();
+                ctx.ResponseCookies.Clear();
                 Cookie cookie = new Cookie("session", session)
                 {
                     Path = "/",
                     Expires = DateTime.Now.AddDays(2)
                 };
-                ctx.Response.Cookies.Add(cookie);
-                requ.cookies.Remove(ctx.Request.RemoteEndPoint.ToString());
+                ctx.ResponseCookies.Add(cookie);
+                requ.cookies.Remove(ctx.RemoteEndPoint);
 
-                requ.cookies.Add(ctx.Request.RemoteEndPoint.ToString(), cookie);
+                requ.cookies.Add(ctx.RemoteEndPoint, cookie);
             }
 
             if (!Program.IsVariable("_ISSESSION", requ))
