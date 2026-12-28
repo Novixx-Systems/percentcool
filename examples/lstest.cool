@@ -1,0 +1,8 @@
+<%cool
+$path = .
+ls $path "$files"
+echo "Files in the directory:\n"
+foreach $files
+    echo "$i\n"
+stoploop
+%>

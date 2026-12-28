@@ -1,0 +1,12 @@
+<%cool
+$fruits = |apple,banana,orange|
+containing $fruits "apple"
+if $_CONTAINS = true
+    echo "Apple is in the array.\n"
+stopif
+$substringtest = "banana"
+containing $substringtest "nan"
+if $_CONTAINS = true
+    echo "Substring 'nan' is in the string."
+stopif
+%>

@@ -108,18 +108,24 @@ namespace percentCool.Utilities
             // for arrays, checks if a value exists in the array and stores the result in a variable
             // for strings, checks if the substring exists in the string and stores the result in a variable
             string[] args = CodeParser.ParseLineIntoTokens(line, requ);
-            string target = Utils.GetString(args, requ, 1);
+            string target = args[1];
             string value = Utils.GetString(args, requ, 2);
-            string outputVar = "$_CONTAINS";
+            string outputVar = "_CONTAINS";
 
             bool contains = false;
-            if (Program.IsArray(target, requ))
+            if (!target.StartsWith('$'))
             {
-                contains = requ.arrays[target].Contains(value);
+                Program.Error("Invalid target for containing", requ);
+                error = 1;
+                return;
             }
-            else if (Program.IsVariable(target, requ))
+             if (Program.IsArray(target[1..], requ))
             {
-                contains = requ.variables[target].Contains(value);
+                contains = requ.arrays[target[1..]].Contains(value);
+            }
+            else if (Program.IsVariable(target[1..], requ))
+            {
+                contains = requ.variables[target[1..]].Contains(value);
             }
 
             if (requ.variables.ContainsKey(outputVar))
@@ -150,15 +156,23 @@ namespace percentCool.Utilities
                 error = 1;
                 return;
             }
+
+
+            if (!outputArrayVar.StartsWith('$'))
+            {
+                Program.Error("Invalid output array variable for ls", requ);
+                error = 1;
+                return;
+            }
             
             string[] files = Directory.GetDirectories(path).Concat(Directory.GetFiles(path)).ToArray();
             if (Program.IsArray(outputArrayVar, requ))
             {
-                requ.arrays[outputArrayVar] = [.. files];
+                requ.arrays[outputArrayVar[1..]] = [.. files];
             }
             else if (!Program.IsVariable(outputArrayVar, requ))
             {
-                requ.arrays.Add(outputArrayVar, [.. files]);
+                requ.arrays.Add(outputArrayVar[1..], [.. files]);
             }
             else
             {
