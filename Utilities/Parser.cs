@@ -38,6 +38,7 @@ namespace percentCool.Utilities
             keywords.Add("random", Kw_Random);
             keywords.Add("existing ", Kw_Existing);
             keywords.Add("escape ", Kw_Escape);
+            keywords.Add("containing ", Kw_Containing);
             keywords.Add("sanitize ", Kw_Sanitize);
             keywords.Add("replace ", Kw_Replace);
             keywords.Add("arraytovars ", Kw_Arraytovars);
@@ -84,6 +85,7 @@ namespace percentCool.Utilities
             keywords.Add("deletefile ", Kw_Rmfile); // Alias for rmfile
             keywords.Add("appendfile ", Kw_Appendfile);
             keywords.Add("fileexists ", Kw_Fileexists);
+            keywords.Add("ls ", Kw_Ls);
             #endregion
 
             #region Web Keywords
@@ -99,6 +101,70 @@ namespace percentCool.Utilities
             keywords.Add("multiply ", Kw_Multiply);
             keywords.Add("divide ", Kw_Divide);
             #endregion
+        }
+
+        public void Kw_Containing(Request requ)
+        {
+            // for arrays, checks if a value exists in the array and stores the result in a variable
+            // for strings, checks if the substring exists in the string and stores the result in a variable
+            string[] args = CodeParser.ParseLineIntoTokens(line, requ);
+            string target = Utils.GetString(args, requ, 1);
+            string value = Utils.GetString(args, requ, 2);
+            string outputVar = "$_CONTAINS";
+
+            bool contains = false;
+            if (Program.IsArray(target, requ))
+            {
+                contains = requ.arrays[target].Contains(value);
+            }
+            else if (Program.IsVariable(target, requ))
+            {
+                contains = requ.variables[target].Contains(value);
+            }
+
+            if (requ.variables.ContainsKey(outputVar))
+            {
+                requ.variables[outputVar] = contains ? "true" : "false";
+            }
+            else
+            {
+                requ.variables.Add(outputVar, contains ? "true" : "false");
+            }
+        }
+
+        public void Kw_Ls(Request requ)
+        {
+            string[] args = CodeParser.ParseLineIntoTokens(line, requ);
+            string path = Utils.GetString(args, requ, 1);
+            string outputArrayVar = args[2];
+
+            if (path == string.Empty)
+            {
+                Program.Error("Invalid arguments for ls", requ);
+                error = 1;
+                return;
+            }
+            if (!Directory.Exists(path))
+            {
+                Program.Error("Path does not exist for ls", requ);
+                error = 1;
+                return;
+            }
+            
+            string[] files = Directory.GetDirectories(path).Concat(Directory.GetFiles(path)).ToArray();
+            if (Program.IsArray(outputArrayVar, requ))
+            {
+                requ.arrays[outputArrayVar] = [.. files];
+            }
+            else if (!Program.IsVariable(outputArrayVar, requ))
+            {
+                requ.arrays.Add(outputArrayVar, [.. files]);
+            }
+            else
+            {
+                Program.Error("Output variable is not defined or not an array for ls", requ);
+                error = 1;
+            }
         }
 
         public void Kw_Httpget(Request requ)

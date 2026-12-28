@@ -117,6 +117,7 @@ percentCool automatically populates several variables for you:
 | `$i` | Current element inside a `foreach` loop. |
 | `$a1`, `$a2`, ... | Individual variables created by `arraytovars` (1-indexed). |
 | `$_EXISTS` | `"true"` or `"false"`, set by `existing` and `fileexists`. |
+| `$_CONTAINS` | `"true"` or `"false"`, set by `containing`. |
 | `$_RANDOM` | Random integer (as a string), set by `random`. |
 | `$_RESULT` | Result (as a string) from `add`, `subtract`, `multiply`, or `divide`. |
 | `$_HASH` | Last generated hash from `hash`, `bcrypthash`, `md5hash`, `sha1hash`, or `sha256hash`. |
@@ -243,6 +244,15 @@ include header.cool
 - **`arraytovars $<array>`**
   Copies each element of `$<array>` into sequential variables `$a1`, `$a2`, `$a3`, ...
 
+- **`containing <target> <value>`**
+  Checks if `<target>` (array or string) contains `<value>`. Sets `$_CONTAINS` to `"true"` or `"false"`.
+  ```
+  containing $fruits "apple"
+  if $_CONTAINS = true
+      echo "Apple is in the list."
+  stopif
+  ```
+
 ## Random Numbers
 - **`rndmax <int>`**
   Sets the exclusive upper bound for `random` (defaults to `0` at the start of each request).
@@ -335,6 +345,7 @@ Paths are relative to the `www/` directory:
 - **`readfile <path>`** — Reads the contents of `<path>` into `$_FILE` if the file exists.
 - **`fileexists <path>`** — Sets `$_EXISTS` to `"true"` if `<path>` exists, or `"false"` otherwise.
 - **`rmfile <path>`** / **`deletefile <path>`** — Deletes `<path>` if it exists.
+- **`ls <path> $<dest>`** — Lists the contents of `<path>` and stores them in the array `$<dest>`.
 
 ```
 fileexists "notes.txt"

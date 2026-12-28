@@ -4,13 +4,13 @@ This does not require any other webserver, since percentCool is technically a we
 # FastCGI
 Set `fastcgi=true` in `cool.cfg` to use the Unix socket
 `/run/percentcool/percentcool.sock` instead of the built-in HTTP server.
-Make sure /run/percentcool exists and is writable by apache and/or the user running percentCool.
+Make sure `/run/percentcool` exists and is writable by apache and/or the user running percentCool.
 
 # percentcool
 percentCool is a programming language for creating websites.
 
 # Requirements for compiling
-You need the MySql.Data NuGet package
+You need the MySql.Data NuGet package (26.10.0) and BCrypt.Net-Next NuGet package (4.0.3)
 
 # Tutorial
 This is a tutorial on how to program in percentCool, this tutorial is a work-in-progress.
