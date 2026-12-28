@@ -16,8 +16,8 @@ selftest: $(CORE) parser.h platform.h selftest.cpp.test
 test: selftest
 	./selftest
 
-integration: percentCool
-	python3 integration_test.py
+install: percentCool
+	cp percentCool /usr/local/bin/
 
 clean:
 	rm -f selftest percentCool

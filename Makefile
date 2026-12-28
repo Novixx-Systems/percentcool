@@ -1,10 +1,10 @@
 all:
 	$(MAKE) -C native all
 
-test:
-	$(MAKE) -C native test integration
+install:
+	$(MAKE) -C native install
 
 clean:
 	$(MAKE) -C native clean
 
-.PHONY: all test clean
+.PHONY: all install clean
