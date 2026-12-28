@@ -5,7 +5,9 @@ percentCool (stylized with a lowercase p) is a programming language used to make
 This is the documentation for percentCool.
 
 ## How do I start?
-To start, you need to run the percentCool executable. You can do this by running `./percentCool` in your terminal.
+To start, build percentCool as described in [README.md](README.md), then run
+`./native/percentCool` in your terminal (or the executable at your chosen
+build output path).
 
 Running this will start a server on port 8000, and create the `www` and `sessions` directories.
 

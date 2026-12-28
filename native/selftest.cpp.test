@@ -1,0 +1,99 @@
+#include "parser.h"
+
+#include <fstream>
+#include <iostream>
+#include <sstream>
+
+static int failures = 0;
+static void check(bool result, const char* what) {
+    if (!result) {
+        std::cerr << "FAIL: " << what << "\n";
+        ++failures;
+    }
+}
+
+int main() {
+    std::vector<std::string> tokens;
+    check(percentcool::tokenize("echo \"hello\\nworld\" \"a\\\"b\"", tokens) &&
+          tokens.size() == 3 && tokens[1] == "hello\nworld" && tokens[2] == "a\"b",
+          "tokenization and escapes");
+    check(!percentcool::tokenize("echo \"unterminated", tokens), "unterminated string");
+    percentcool::Variables vars;
+    vars["name"] = "value with spaces";
+    check(percentcool::evaluate_condition("if $name = value with spaces", vars),
+          "condition resolves variable before comparing");
+    check(percentcool::evaluate_condition("if $missing = NULL", vars), "NULL comparison");
+    check(!percentcool::evaluate_condition("if $name > 2", vars), "invalid numeric comparison");
+
+    percentcool::Request request;
+    std::ifstream fixture("render-fixture.cool");
+    std::ostringstream source;
+    source << fixture.rdbuf();
+    check(fixture.is_open() && percentcool::render(source.str(), request) &&
+          request.output == "<h1> Example </h1>\nHello World!onetwo<p>done</p>\n",
+          "render variables, conditions, arrays, loops, and HTML");
+    percentcool::Request behavior;
+    std::ifstream behavior_fixture("behavior-fixture.cool");
+    std::ostringstream behavior_source;
+    behavior_source << behavior_fixture.rdbuf();
+    check(behavior_fixture.is_open() && percentcool::render(behavior_source.str(), behavior) &&
+          behavior.output == "truebxnxnx5&lt;a&gt;&amp;a+ba bonetwo12",
+          "keyword behavior");
+    percentcool::Request assignment;
+    check(percentcool::render("<%cool\n$a = a=b\necho $a\n%>", assignment) &&
+          assignment.output == "a", "assignment delimiter compatibility");
+    percentcool::Request order;
+    check(percentcool::render("<%cool\n$b = hi\n$a = bye\nreplace $a bye $b\necho $a\n%>", order) &&
+          order.output == "$b", "variable substitution order");
+    percentcool::Request self_assignment;
+    check(percentcool::render("<%cool\n$a = old\n$a = $a\necho $a\n%>", self_assignment) &&
+          self_assignment.output == "$a", "self-assignment compatibility");
+    percentcool::Request arithmetic;
+    check(percentcool::render("<%cool\nadd 1garbage 2\necho $_RESULT\ndivide 1 0\n"
+                              "echo $_RESULT\n%>", arithmetic) &&
+          arithmetic.output == "2Infinity", "invalid numeric values and division by zero");
+    percentcool::Request keyword_prefix;
+    check(percentcool::render("<%cool\nrandomsuffix\necho $_RANDOM\n%>", keyword_prefix) &&
+          keyword_prefix.output == "0", "no-argument keyword prefix compatibility");
+    percentcool::Request missing_include;
+    check(percentcool::render("<%cool\ninclude no-such-percentcool-include\necho continued\n%>",
+                              missing_include) &&
+          missing_include.output.find("Cannot open no-such-percentcool-include") != std::string::npos &&
+          missing_include.output.find("continued") != std::string::npos,
+          "include errors do not stop the caller");
+    percentcool::Request unsupported;
+    check(!percentcool::render("<%cool\nnot_a_keyword\n%>", unsupported) &&
+          unsupported.error.find("Unknown statement") != std::string::npos,
+          "unknown operations fail explicitly");
+#ifndef PERCENTCOOL_MYSQL
+    percentcool::Request database;
+    check(!percentcool::render("<%cool\nsqlconnect localhost db user pass\necho unsafe\n%>", database) &&
+          database.error.find("MySQL support is not compiled in") != std::string::npos &&
+          database.output.find("unsafe") == std::string::npos, "disabled MySQL stops execution");
+#endif
+#ifndef PERCENTCOOL_OPENSSL
+    percentcool::Request digest;
+    check(!percentcool::render("<%cool\nsha256hash abc\n%>", digest) &&
+          digest.error.find("Digest support is not compiled in") != std::string::npos,
+          "disabled digest reports an error");
+#endif
+#ifndef PERCENTCOOL_CURL
+    percentcool::Request http;
+    check(!percentcool::render("<%cool\nhttpget http://localhost/ $response\n%>", http) &&
+          http.error.find("HTTP client support is not compiled in") != std::string::npos,
+          "disabled HTTP client reports an error");
+#endif
+#ifdef PERCENTCOOL_CRYPT
+    percentcool::Request password;
+    check(percentcool::render("<%cool\nhash \"password\"\nhashcompare $_HASH \"password\"\n"
+                              "echo $_HASHVALID\n%>", password) && password.output == "true",
+          "BCrypt hashing and verification");
+#else
+    percentcool::Request password;
+    check(!percentcool::render("<%cool\nhash \"password\"\n%>", password) &&
+          password.error.find("not compiled in") != std::string::npos,
+          "disabled BCrypt reports an error");
+#endif
+    if (!failures) std::cout << "Native parser self-test passed\n";
+    return failures ? 1 : 0;
+}

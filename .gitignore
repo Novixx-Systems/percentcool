@@ -352,3 +352,14 @@ open-data/
 www/
 sessions/
 cool.cfg
+
+# Native builds
+/build/
+/native/percentCool
+/native/selftest
+/error_log
+*.err
+*.o
+.vscode/
+percentCool.exe
+selftest.exe
