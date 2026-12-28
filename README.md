@@ -10,7 +10,11 @@ Make sure `/run/percentcool` exists and is writable by apache and/or the user ru
 percentCool is a programming language for creating websites.
 
 # Requirements for compiling
-You need the MySql.Data NuGet package (26.10.0) and BCrypt.Net-Next NuGet package (4.0.3)
+You need the development libraries for MySQL, OpenSSL, libcrypt, and libcurl to compile percentCool.
+
+Or if you are compiling for Windows NT 3.51 (yes, we really support it!), you need OpenWatcom C/C++ compiler (2.0)
+
+If compiling for modern Windows, you need a recent version of Visual Studio with C++ development tools installed (and CMake).
 
 # Tutorial
 This is a tutorial on how to program in percentCool, this tutorial is a work-in-progress.
