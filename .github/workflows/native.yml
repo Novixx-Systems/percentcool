@@ -10,10 +10,10 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - name: Install development libraries
+        run: sudo apt-get update && sudo apt-get install -y libssl-dev libcurl4-openssl-dev libmariadb-dev libcrypt-dev
       - name: Direct C++98 build and integration tests
         run: make && make test
-      - name: Install optional development libraries
-        run: sudo apt-get update && sudo apt-get install -y libssl-dev libcurl4-openssl-dev libmariadb-dev libcrypt-dev
       - name: Configure all optional integrations
         run: cmake -S . -B build -DPERCENTCOOL_MYSQL=ON -DPERCENTCOOL_OPENSSL=ON -DPERCENTCOOL_CRYPT=ON -DPERCENTCOOL_CURL=ON
       - name: Build and test
