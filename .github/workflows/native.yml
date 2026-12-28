@@ -11,7 +11,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Install development libraries
-        run: sudo apt-get update && sudo apt-get install -y libssl-dev libcurl4-openssl-dev libmariadb-dev libcrypt-dev
+        run: sudo apt-get update && sudo apt-get install -y libssl-dev libcurl4-openssl-dev libmariadb-dev libmysqlclient-dev libcrypt-dev
       - name: Direct C++98 build and integration tests
         run: make && make test
       - name: Configure all optional integrations
