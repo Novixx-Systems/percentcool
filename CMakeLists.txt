@@ -56,7 +56,6 @@ if(PERCENTCOOL_CURL)
 endif()
 
 enable_testing()
-add_executable(percentcool_selftest native/selftest.cpp)
 target_link_libraries(percentcool_selftest PRIVATE percentcool_core)
 add_test(NAME parser COMMAND percentcool_selftest)
 set_tests_properties(parser PROPERTIES WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}/native)
