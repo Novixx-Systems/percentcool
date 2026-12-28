@@ -56,6 +56,5 @@ if(PERCENTCOOL_CURL)
 endif()
 
 enable_testing()
-target_link_libraries(percentcool_selftest PRIVATE percentcool_core)
-add_test(NAME parser COMMAND percentcool_selftest)
+add_test(NAME parser COMMAND percentcool)
 set_tests_properties(parser PROPERTIES WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}/native)
